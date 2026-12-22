@@ -7,11 +7,13 @@ import {
   ForbiddenException,
   UnauthorizedException,
   Optional,
+  Inject,
 } from '@nestjs/common';
 import {
   AccessPolicyService,
   SubscriptionService,
   AuthenticationService,
+  IUnitOfWork,
 } from '@cloudfly/domain';
 import { EffectiveCapabilities, Role } from '@cloudfly/contracts';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -22,7 +24,8 @@ export class MeController {
   constructor(
     private readonly accessPolicyService: AccessPolicyService,
     @Optional() private readonly subscriptionService?: SubscriptionService,
-    @Optional() private readonly authService?: AuthenticationService
+    @Optional() private readonly authService?: AuthenticationService,
+    @Optional() @Inject('IUnitOfWork') private readonly uow?: IUnitOfWork
   ) {}
 
   @Get('capabilities')
@@ -76,14 +79,22 @@ export class MeController {
       }
     }
 
-    // Retrieve active subscriptions for the target organization
-    const subscriptions = this.subscriptionService
-      ? this.subscriptionService.getSubscriptionsByOrganization(targetOrgId).map((s) => ({
-          status: s.status,
-          planCode: s.planVersionId,
-          planVersionId: s.planVersionId,
-        }))
+    // Retrieve active subscriptions for the target organization (memory + PostgreSQL fallback)
+    let rawSubs = this.subscriptionService
+      ? this.subscriptionService.getSubscriptionsByOrganization(targetOrgId)
       : [];
+    if (rawSubs.length === 0 && this.uow?.subscriptions) {
+      try {
+        rawSubs = await this.uow.subscriptions.listByOrganization(targetOrgId);
+      } catch {
+        // Fallback gracefully
+      }
+    }
+    const subscriptions = rawSubs.map((s) => ({
+      status: s.status,
+      planCode: s.planVersionId,
+      planVersionId: s.planVersionId,
+    }));
 
     const organization = {
       id: targetOrgId,
