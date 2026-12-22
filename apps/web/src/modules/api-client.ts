@@ -619,6 +619,13 @@ export class ApiClient {
   }
 
   // Hosting PHP: Domain Options, FTP & MySQL Lifecycle
+  async createHostingSite(payload: { domain: string; type?: string; phpVersion?: string }): Promise<any> {
+    return this.request<any>('/hosting/sites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async addWebDomainAlias(domain: string, alias: string): Promise<any> {
     return this.request<any>(`/hosting/sites/${encodeURIComponent(domain)}/aliases`, {
       method: 'POST',
