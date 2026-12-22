@@ -101,6 +101,7 @@ export default function CloudAppsPage() {
   const [analyzingRepo, setAnalyzingRepo] = React.useState(false);
   const [repoAnalysis, setRepoAnalysis] = React.useState<any | null>(null);
   const [selectedOptionTier, setSelectedOptionTier] = React.useState<string>('RECOMMENDED');
+  const [selectedComposeFile, setSelectedComposeFile] = React.useState<string>('docker-compose.yml');
 
   const currentApp = apps.find((a) => a.id === selectedAppId) || apps[0];
 
@@ -196,6 +197,13 @@ export default function CloudAppsPage() {
       if (rec?.detectedStack) {
         setNewRuntime(rec.detectedStack);
       }
+      if (Array.isArray(rec?.discoveredComposeFiles) && rec.discoveredComposeFiles.length > 0) {
+        const preferred =
+          rec.discoveredComposeFiles.find((f: string) => f === 'docker-compose.prod.yml') ||
+          rec.discoveredComposeFiles.find((f: string) => f === 'docker-compose.yml') ||
+          rec.discoveredComposeFiles[0];
+        setSelectedComposeFile(preferred);
+      }
     } catch {
       setRepoAnalysis({
         recommendationSummary:
@@ -270,6 +278,7 @@ export default function CloudAppsPage() {
           env: [
             { key: 'NODE_ENV', value: 'production' },
             { key: 'PORT', value: String(port) },
+            ...(selectedComposeFile ? [{ key: 'VELUPI_COMPOSE_FILE', value: selectedComposeFile }] : []),
           ],
         },
         orgId
@@ -602,6 +611,28 @@ export default function CloudAppsPage() {
                   <Chip size="small" label={`${Math.round(repoAnalysis.recommendedDiskMb / 1024)} GB Disco`} sx={{ fontWeight: 700 }} />
                 )}
               </Box>
+              {Array.isArray(repoAnalysis.discoveredComposeFiles) && repoAnalysis.discoveredComposeFiles.length > 0 && (
+                <TextField
+                  select
+                  label={`Archivos de despliegue encontrados (${repoAnalysis.discoveredComposeFiles.length})`}
+                  value={selectedComposeFile}
+                  onChange={(e) => setSelectedComposeFile(e.target.value)}
+                  fullWidth
+                  size="small"
+                  sx={{ my: 1.5, backgroundColor: '#FFFFFF' }}
+                >
+                  {repoAnalysis.discoveredComposeFiles.map((file: string) => (
+                    <MenuItem key={file} value={file}>
+                      {file}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+              {repoAnalysis.detectedProxyService && (
+                <Typography variant="caption" sx={{ display: 'block', mb: 1, fontWeight: 700, color: '#065F46' }}>
+                  ✓ {repoAnalysis.detectedProxyService}
+                </Typography>
+              )}
               {Array.isArray(repoAnalysis.recommendedOptions) && repoAnalysis.recommendedOptions.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 1 }}>
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>
@@ -631,6 +662,28 @@ export default function CloudAppsPage() {
                     );
                   })}
                 </Box>
+              )}
+              {Array.isArray(repoAnalysis.discoveredComposeFiles) && repoAnalysis.discoveredComposeFiles.length > 0 && (
+                <TextField
+                  select
+                  label={`Archivos de despliegue encontrados (${repoAnalysis.discoveredComposeFiles.length})`}
+                  value={selectedComposeFile}
+                  onChange={(e) => setSelectedComposeFile(e.target.value)}
+                  fullWidth
+                  size="small"
+                  sx={{ my: 1.5, backgroundColor: '#FFFFFF' }}
+                >
+                  {repoAnalysis.discoveredComposeFiles.map((file: string) => (
+                    <MenuItem key={file} value={file}>
+                      {file}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+              {repoAnalysis.detectedProxyService && (
+                <Typography variant="caption" sx={{ display: 'block', mb: 1, fontWeight: 700, color: '#065F46' }}>
+                  ✓ {repoAnalysis.detectedProxyService}
+                </Typography>
               )}
               {Array.isArray(repoAnalysis.recommendedOptions) && repoAnalysis.recommendedOptions.length > 0 && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 1 }}>

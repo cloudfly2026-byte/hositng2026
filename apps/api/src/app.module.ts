@@ -319,7 +319,7 @@ export const globalOrdersStore = new Map<string, Order>();
               output: `Provisioned successfully for engine ${job.targetEngine}`,
             };
           },
-          rollback: async (_job: any) => {},
+          rollback: async (_job: any) => { },
         };
         return new ProvisioningWorkerService(engine);
       },
@@ -344,4 +344,4 @@ export const globalOrdersStore = new Map<string, Order>();
     PlatformOperatorGuard,
   ],
 })
-export class AppModule {}
+export class AppModule { }

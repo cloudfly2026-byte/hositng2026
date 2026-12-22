@@ -52,6 +52,8 @@ export interface DeploymentRecommendation {
   recommendedDiskMb: number;
   recommendedContainers: number;
   recommendationSummary: string;
+  discoveredComposeFiles?: string[];
+  detectedProxyService?: string;
   recommendedOptions?: DeploymentOptionPreset[];
   planCompatibility: {
     compatible: boolean;
@@ -375,6 +377,14 @@ Responde EXCLUSIVAMENTE un JSON válido con:
         ? `Detectado ${detectedStack} (${detectedFramework}). Este proyecto es compatible directamente con tu plan Hosting PHP.`
         : `Detectado ${detectedStack} (${detectedFramework})${servicesText}. Recomendado: Contenedor Virtual con ${recommendedCpuMilli}m vCPU y ${recommendedMemoryMb} MB RAM en puerto ${defaultPort}.`;
 
+    const discoveredComposeFiles = (manifests.discoveredPaths || []).filter((p) =>
+      /(docker-compose|compose).*\.ya?ml$/i.test(p)
+    );
+    const hasProxyDir = (manifests.discoveredPaths || []).some((p) =>
+      /(apache2|nginx|gateway|proxy)/i.test(p)
+    );
+    const detectedProxyService = hasProxyDir ? 'Proxy / API Gateway detectado (enrutable como hijo de Velupi)' : undefined;
+
     return {
       repoUrl: manifests.repoUrl,
       branch,
@@ -390,6 +400,8 @@ Responde EXCLUSIVAMENTE un JSON válido con:
       recommendedDiskMb,
       recommendedContainers,
       recommendationSummary,
+      discoveredComposeFiles,
+      detectedProxyService,
       recommendedOptions: [
         {
           tier: 'ECONOMY',

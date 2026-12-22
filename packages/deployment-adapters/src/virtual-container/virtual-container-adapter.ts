@@ -95,7 +95,8 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
       }
 
       // Check for compose file or Dockerfile
-      const composePath = path.join(workDir, 'docker-compose.yml');
+      const selectedCompose = spec.env?.VELUPI_COMPOSE_FILE || 'docker-compose.yml';
+      const composePath = path.join(workDir, selectedCompose);
       const dockerfilePath = path.join(workDir, 'Dockerfile');
       let hasCompose = false;
       let hasDockerfile = false;
@@ -228,6 +229,10 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
             return `${volMatch[1]}./volumes/blocked-sock${volMatch[3]}`;
           }
           return `${volMatch[1]}${resolveHostPath(hostPart)}${volMatch[3]}`;
+        }
+        // 3. Avoid host port 80/443 collision so client proxy/gateway runs as child of Velupi edge
+        if (/^\s*-\s*["']?(?:0\.0\.0\.0:)?(?:80|443):\d+["']?\s*$/.test(line)) {
+          return `      # [velupi-edge] puerto 80/443 gestionado por el gateway perimetral`;
         }
         return line;
       })
