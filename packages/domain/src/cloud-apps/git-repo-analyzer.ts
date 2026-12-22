@@ -11,6 +11,12 @@ export interface RepoManifestFiles {
   pomXml?: string;
   goMod?: string;
   envExample?: string;
+  discoveredPaths?: string[];
+}
+
+export interface OpenRouterConfig {
+  apiKey: string;
+  model?: string;
 }
 
 export interface PlanQuotaContext {
@@ -49,7 +55,8 @@ export class GitRepoAnalyzerService {
   async analyzeRemoteRepo(
     repoUrl: string,
     branch: string = 'main',
-    quotaContext: PlanQuotaContext
+    quotaContext: PlanQuotaContext,
+    openRouterConfig?: OpenRouterConfig
   ): Promise<DeploymentRecommendation> {
     const manifests: RepoManifestFiles = {
       repoUrl: repoUrl.trim(),
@@ -64,6 +71,30 @@ export class GitRepoAnalyzerService {
       const owner = ghMatch[1];
       const repo = ghMatch[2];
       const baseRaw = `https://raw.githubusercontent.com/${owner}/${repo}/${manifests.branch}`;
+
+      // Discover recursive tree paths for monorepos / multi-service repos
+      try {
+        const treeRes = await fetch(
+          `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(manifests.branch || 'main')}?recursive=1`
+        );
+        if (treeRes.ok) {
+          const treeData = (await treeRes.json()) as { tree?: Array<{ path: string; type: string }> };
+          if (Array.isArray(treeData.tree)) {
+            manifests.discoveredPaths = treeData.tree
+              .filter(
+                (t) =>
+                  t.type === 'blob' &&
+                  /(Dockerfile|docker-compose|package\.json|requirements\.txt|pyproject\.toml|composer\.json|go\.mod|pom\.xml|\.env\.example)/i.test(
+                    t.path
+                  )
+              )
+              .map((t) => t.path)
+              .slice(0, 40);
+          }
+        }
+      } catch {
+        // Non-blocking fallback
+      }
 
       const fetchRaw = async (file: string): Promise<string | undefined> => {
         try {
@@ -108,7 +139,90 @@ export class GitRepoAnalyzerService {
       manifests.envExample = envExample;
     }
 
+    if (openRouterConfig?.apiKey) {
+      try {
+        return await this.analyzeWithOpenRouter(manifests, quotaContext, openRouterConfig);
+      } catch {
+        // Fallback to deterministic heuristic analyzer
+      }
+    }
+
     return this.analyzeManifests(manifests, quotaContext);
+  }
+
+  async analyzeWithOpenRouter(
+    manifests: RepoManifestFiles,
+    quotaContext: PlanQuotaContext,
+    openRouterConfig: OpenRouterConfig,
+    fetchImpl: typeof fetch = fetch
+  ): Promise<DeploymentRecommendation> {
+    const baseRec = this.analyzeManifests(manifests, quotaContext);
+    const model = openRouterConfig.model || 'google/gemini-2.0-flash-001';
+
+    const prompt = `Analiza este repositorio Git para desplegarlo en Velupi Contenedores Virtuales (NO menciones la palabra Docker).
+Repo: ${manifests.repoUrl} (rama ${manifests.branch || 'main'})
+Archivos detectados: ${(manifests.discoveredPaths || []).join(', ') || 'solo raíz'}
+package.json: ${(manifests.packageJson || '').slice(0, 1200)}
+requirements.txt: ${(manifests.requirementsTxt || '').slice(0, 600)}
+compose: ${(manifests.composeContent || '').slice(0, 1200)}
+
+Responde EXCLUSIVAMENTE un JSON válido con:
+{
+  "detectedStack": "string",
+  "detectedFramework": "string",
+  "defaultPort": number,
+  "requiredServices": ["string"],
+  "recommendedCpuMilli": number,
+  "recommendedMemoryMb": number,
+  "recommendationSummary": "string breve en español"
+}`;
+
+    const res = await fetchImpl('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${openRouterConfig.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+      }),
+    });
+
+    if (!res.ok) {
+      return baseRec;
+    }
+
+    const data = (await res.json()) as any;
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content) return baseRec;
+
+    const parsed = JSON.parse(content);
+    const recMem = Number(parsed.recommendedMemoryMb) || baseRec.recommendedMemoryMb;
+    const recCpu = Number(parsed.recommendedCpuMilli) || baseRec.recommendedCpuMilli;
+    const compatible =
+      recMem <= quotaContext.availableMemoryMb && recCpu <= quotaContext.availableCpuMilli;
+
+    return {
+      ...baseRec,
+      detectedStack: parsed.detectedStack || baseRec.detectedStack,
+      detectedFramework: parsed.detectedFramework || baseRec.detectedFramework,
+      defaultPort: Number(parsed.defaultPort) || baseRec.defaultPort,
+      requiredServices: Array.isArray(parsed.requiredServices)
+        ? parsed.requiredServices
+        : baseRec.requiredServices,
+      recommendedCpuMilli: recCpu,
+      recommendedMemoryMb: recMem,
+      recommendationSummary: parsed.recommendationSummary || baseRec.recommendationSummary,
+      planCompatibility: compatible
+        ? { compatible: true }
+        : {
+            compatible: false,
+            reason: `El stack requiere ${recMem} MB RAM y ${recCpu}m vCPU, superando la cuota disponible de tu plan (${quotaContext.availableMemoryMb} MB RAM).`,
+            suggestedUpgradePlanCode: 'vps-dedicated',
+          },
+    };
   }
 
   analyzeManifests(

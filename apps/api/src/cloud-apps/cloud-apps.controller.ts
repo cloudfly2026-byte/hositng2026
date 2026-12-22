@@ -24,6 +24,7 @@ import {
 import { OperationReceipt, LogPage, AuthorizedContext } from '@cloudfly/contracts';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { HttpTenantGuard } from '../auth/tenant.guard';
+import { openRouterOrgConfigs } from '../ai/ai-settings.controller';
 
 export interface CreateAppDto {
   name: string;
@@ -48,7 +49,7 @@ export class CloudAppsController {
 
   @Post('analyze-repo')
   async analyzeRepository(
-    @Headers('x-tenant-id') _tenantId: string,
+    @Headers('x-tenant-id') tenantId: string,
     @Body()
     body: {
       repoUrl: string;
@@ -60,6 +61,7 @@ export class CloudAppsController {
     if (!body?.repoUrl || !body.repoUrl.trim()) {
       throw new HttpException('repoUrl is required', HttpStatus.BAD_REQUEST);
     }
+    const openRouterConfig = tenantId ? openRouterOrgConfigs.get(tenantId) : undefined;
     return this.repoAnalyzer.analyzeRemoteRepo(
       body.repoUrl,
       body.branch || 'main',
@@ -68,7 +70,8 @@ export class CloudAppsController {
         availableCpuMilli: body.availableCpuMilli ?? 2000,
         hasPhpHosting: false,
         hasVirtualContainers: true,
-      }
+      },
+      openRouterConfig
     );
   }
 

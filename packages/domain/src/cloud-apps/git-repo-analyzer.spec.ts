@@ -115,4 +115,54 @@ describe('GitRepoAnalyzerService — Repository Analysis & Infrastructure Recomm
     expect(rec.planCompatibility.compatible).toBe(false);
     expect(rec.planCompatibility.suggestedUpgradePlanCode).toBe('vps-dedicated');
   });
+
+  it('uses OpenRouter LLM when apiKey is provided to analyze multi-service manifests', async () => {
+    const mockFetch = async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                detectedStack: 'Monorepo TypeScript (Next.js + NestJS)',
+                detectedFramework: 'Multi-Service',
+                defaultPort: 3000,
+                requiredServices: ['PostgreSQL (pgvector)', 'Redis'],
+                recommendedCpuMilli: 2000,
+                recommendedMemoryMb: 2048,
+                recommendationSummary:
+                  'Monorepo con frontend Next.js, backend API, notificaciones y backup-service.',
+              }),
+            },
+          },
+        ],
+      }),
+    });
+
+    const rec = await analyzer.analyzeWithOpenRouter(
+      {
+        repoUrl: 'https://github.com/cloudfly2026-byte/GM2.git',
+        branch: 'main',
+        hasDockerfile: true,
+        hasComposeFile: true,
+        discoveredPaths: ['frontend/package.json', 'backend/Dockerfile', 'notifications/Dockerfile'],
+      },
+      {
+        availableMemoryMb: 4096,
+        availableCpuMilli: 2000,
+        hasPhpHosting: false,
+        hasVirtualContainers: true,
+      },
+      {
+        apiKey: 'sk-or-v1-test-key',
+        model: 'google/gemini-2.0-flash-001',
+      },
+      mockFetch as any
+    );
+
+    expect(rec.detectedStack).toContain('Monorepo TypeScript');
+    expect(rec.requiredServices).toContain('PostgreSQL (pgvector)');
+    expect(rec.recommendedMemoryMb).toBe(2048);
+    expect(rec.planCompatibility.compatible).toBe(true);
+  });
 });

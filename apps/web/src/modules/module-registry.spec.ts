@@ -10,8 +10,8 @@ import {
 } from './module-registry';
 
 describe('Module Registry & White-Label Architecture (TDD)', () => {
-  it('should register the 14 Velupi platform and administration modules', () => {
-    expect(MODULE_REGISTRY).toHaveLength(14);
+  it('should register the 15 Velupi platform and administration modules', () => {
+    expect(MODULE_REGISTRY).toHaveLength(15);
 
     const moduleIds = MODULE_REGISTRY.map((m) => m.id);
     const expectedIds = [
@@ -28,6 +28,7 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
       'studio',
       'billing',
       'account',
+      'openrouter-ai',
       'admin-customers',
     ];
 
@@ -158,6 +159,6 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
 
     // OWNER has full access
     const ownerModules = filterModulesByRole(MODULE_REGISTRY, 'OWNER');
-    expect(ownerModules).toHaveLength(13);
+    expect(ownerModules).toHaveLength(14);
   });
 });

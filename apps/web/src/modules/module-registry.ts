@@ -287,7 +287,20 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     ],
   },
 
-  // 14. Clientes (Super Administrador)
+  // 14. OpenRouter IA (Configuración de llave LLM por el OWNER)
+  {
+    id: 'openrouter-ai',
+    title: 'OpenRouter IA',
+    path: '/account/openrouter',
+    icon: 'AutoAwesomeRounded',
+    description: 'Configura tu API Key de OpenRouter para análisis inteligente de repositorios con IA.',
+    category: 'ADMINISTRATION',
+    badge: 'IA',
+    badgeColor: 'primary',
+    requiredRoles: ['OWNER', 'SUPER_ADMIN'] as any,
+  },
+
+  // 15. Clientes (Super Administrador)
   {
     id: 'admin-customers',
     title: 'Clientes',

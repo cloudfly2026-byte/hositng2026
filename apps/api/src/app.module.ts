@@ -16,6 +16,7 @@ import { DashboardController } from './dashboard/dashboard.controller';
 import { OrdersController } from './orders/orders.controller';
 import { MeController } from './me/me.controller';
 import { AdminCustomersController } from './admin/customers.controller';
+import { AiSettingsController } from './ai/ai-settings.controller';
 import { PermissionsGuard } from './auth/permissions.guard';
 import { PlatformOperatorGuard } from './auth/platform-operator.guard';
 import {
@@ -72,6 +73,7 @@ export const globalOrdersStore = new Map<string, Order>();
     OrdersController,
     MeController,
     AdminCustomersController,
+    AiSettingsController,
   ],
   providers: [
     {

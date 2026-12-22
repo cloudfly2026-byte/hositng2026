@@ -288,6 +288,7 @@ export class AccessPolicyService {
           'studio',
           'billing',
           'account',
+          'openrouter-ai',
           'platform-nodes',
           'platform-queues',
           'platform-audit',
@@ -491,7 +492,7 @@ export class AccessPolicyService {
 
     // Role-dependent administrative modules
     if (role === 'OWNER') {
-      modules.push('billing', 'account');
+      modules.push('billing', 'account', 'openrouter-ai');
     } else if (role === 'ADMIN') {
       modules.push('account');
     } else if (role === 'DEVELOPER') {

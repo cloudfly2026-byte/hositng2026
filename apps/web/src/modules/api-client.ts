@@ -700,6 +700,24 @@ export class ApiClient {
       body: JSON.stringify(payload),
     });
   }
+
+  // OpenRouter IA Settings (OWNER)
+  async getOpenRouterSettings(): Promise<{ configured: boolean; maskedKey: string | null; model: string }> {
+    return this.request<any>('/ai/openrouter');
+  }
+
+  async saveOpenRouterSettings(payload: { apiKey: string; model?: string }): Promise<any> {
+    return this.request<any>('/ai/openrouter', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteOpenRouterSettings(): Promise<any> {
+    return this.request<any>('/ai/openrouter', {
+      method: 'DELETE',
+    });
+  }
 }
 
 export const defaultApiClient = new ApiClient();
