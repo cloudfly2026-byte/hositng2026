@@ -201,7 +201,8 @@ export class AuthController {
           rawTarget.startsWith('/register?')
             ? '/'
             : rawTarget;
-        const targetUrl = new URL(safeTarget, 'https://app.velupi.com');
+        const targetUrl = new URL('/login', 'https://app.velupi.com');
+        targetUrl.searchParams.set('returnTo', safeTarget);
         targetUrl.searchParams.set('token', result.tokens.accessToken);
         targetUrl.searchParams.set('refreshToken', result.tokens.refreshToken);
         return res.redirect(targetUrl.toString());
@@ -320,7 +321,8 @@ export class AuthController {
           rawTarget.startsWith('/register?')
             ? '/'
             : rawTarget;
-        const targetUrl = new URL(safeTarget, 'https://app.velupi.com');
+        const targetUrl = new URL('/login', 'https://app.velupi.com');
+        targetUrl.searchParams.set('returnTo', safeTarget);
         targetUrl.searchParams.set('token', result.tokens.accessToken);
         targetUrl.searchParams.set('refreshToken', result.tokens.refreshToken);
         return res.redirect(targetUrl.toString());
