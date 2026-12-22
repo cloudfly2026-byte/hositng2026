@@ -279,6 +279,12 @@ export class OrdersController {
           console.warn('[OrdersController] Primary domain site provisioning note:', siteErr);
         }
       }
+
+      // Mark order as COMPLETED once entitlements, subscription and provisioning are dispatched
+      paidOrder.status = OrderStatus.COMPLETED;
+      if (this.uow?.orders) {
+        await this.uow.orders.save(paidOrder);
+      }
     }
 
     return result;
