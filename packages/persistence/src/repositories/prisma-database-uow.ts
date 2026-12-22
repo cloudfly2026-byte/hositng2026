@@ -471,33 +471,47 @@ export class DatabaseOrderRepository implements IOrderRepository {
       }
 
       if (this.prisma.order && typeof this.prisma.order.upsert === 'function') {
-        await this.prisma.order.upsert({
-          where: { id: order.id },
-          create: {
-            id: order.id,
-            organizationId: order.organizationId,
-            orderNumber: order.orderNumber,
-            status: order.status,
-            currency: order.currency,
-            subtotalCents: order.subtotalCents,
-            taxCents: order.taxCents,
-            totalCents: order.totalCents,
-            idempotencyKey: order.idempotencyKey,
-            createdAt: order.createdAt,
-            items: {
-              create: order.items.map((item) => ({
-                id: item.id,
-                planVersionId: item.planVersionId,
-                billingCycle: item.billingCycle,
-                unitPriceCents: item.unitPriceCents,
-                quantity: item.quantity,
-              })),
+        try {
+          await this.prisma.order.upsert({
+            where: { id: order.id },
+            create: {
+              id: order.id,
+              organizationId: order.organizationId,
+              orderNumber: order.orderNumber,
+              status: order.status,
+              currency: order.currency,
+              subtotalCents: order.subtotalCents,
+              taxCents: order.taxCents,
+              totalCents: order.totalCents,
+              idempotencyKey: order.idempotencyKey,
+              createdAt: order.createdAt,
+              items: {
+                create: order.items.map((item) => ({
+                  id: item.id,
+                  planVersionId: item.planVersionId,
+                  billingCycle: item.billingCycle,
+                  unitPriceCents: item.unitPriceCents,
+                  quantity: item.quantity,
+                })),
+              },
             },
-          },
-          update: {
-            status: order.status,
-          },
-        });
+            update: {
+              status: order.status,
+            },
+          });
+        } catch (upsertErr: any) {
+          if (
+            upsertErr?.code === 'P2002' ||
+            String(upsertErr?.message || '').includes('Unique constraint failed')
+          ) {
+            await this.prisma.order.update({
+              where: { id: order.id },
+              data: { status: order.status },
+            });
+          } else {
+            throw upsertErr;
+          }
+        }
       }
     } catch (err: any) {
       console.warn('DatabaseOrderRepository.save error (handled gracefully):', err?.message);
