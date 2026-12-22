@@ -98,6 +98,7 @@ export default function CloudAppsPage() {
   const [newDomain, setNewDomain] = React.useState('');
   const [analyzingRepo, setAnalyzingRepo] = React.useState(false);
   const [repoAnalysis, setRepoAnalysis] = React.useState<any | null>(null);
+  const [selectedOptionTier, setSelectedOptionTier] = React.useState<string>('RECOMMENDED');
 
   const currentApp = apps.find((a) => a.id === selectedAppId) || apps[0];
 
@@ -208,6 +209,10 @@ export default function CloudAppsPage() {
   const handleCreateApp = () => {
     if (!newName.trim() || !newRepo.trim()) return;
 
+    const chosenOpt = Array.isArray(repoAnalysis?.recommendedOptions)
+      ? repoAnalysis.recommendedOptions.find((o: any) => o.tier === selectedOptionTier)
+      : null;
+
     const newApp: UiApp = {
       id: `app-${Date.now()}`,
       name: newName.trim(),
@@ -217,11 +222,16 @@ export default function CloudAppsPage() {
       branch: newBranch.trim() || 'main',
       env: [
         { key: 'NODE_ENV', value: 'production' },
-        { key: 'PORT', value: '3000' },
+        { key: 'PORT', value: String(repoAnalysis?.defaultPort || 3000) },
       ],
       logs: [
-        `[${new Date().toLocaleTimeString()}] [init] Aplicación cloud registrada con éxito en Velupi.`,
+        `[${new Date().toLocaleTimeString()}] [init] Contenedor Virtual '${newName.trim()}' registrado en Velupi.`,
         `[${new Date().toLocaleTimeString()}] [git] Repositorio ${newRepo.trim()} vinculado a la rama ${newBranch.trim() || 'main'}.`,
+        ...(chosenOpt
+          ? [
+              `[${new Date().toLocaleTimeString()}] [plan] Configuración elegida (${chosenOpt.label}): ${chosenOpt.containers} Cont., ${chosenOpt.cpuMilli}m vCPU, ${chosenOpt.memoryMb} MB RAM, ${Math.round(chosenOpt.diskMb / 1024)} GB Disco.`,
+            ]
+          : []),
       ],
     };
 
@@ -502,24 +512,29 @@ export default function CloudAppsPage() {
                   <Typography variant="caption" sx={{ fontWeight: 700 }}>
                     Opciones de configuración disponibles:
                   </Typography>
-                  {repoAnalysis.recommendedOptions.map((opt: any) => (
+                  {repoAnalysis.recommendedOptions.map((opt: any) => {
+                    const isSelected = selectedOptionTier === opt.tier;
+                    return (
                     <Box
                       key={opt.tier}
+                      onClick={() => setSelectedOptionTier(opt.tier)}
                       sx={{
                         p: 1,
                         borderRadius: 1.5,
-                        backgroundColor: 'rgba(255,255,255,0.75)',
-                        border: opt.tier === 'RECOMMENDED' ? '1px solid #FF6B00' : '1px solid #E5E7EB',
+                        cursor: 'pointer',
+                        backgroundColor: isSelected ? '#FFF4E5' : 'rgba(255,255,255,0.75)',
+                        border: isSelected ? '2px solid #FF6B00' : '1px solid #E5E7EB',
                       }}
                     >
                       <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#2D1B17' }}>
-                        {opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
+                        {isSelected ? '✓ ' : ''}{opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#667085' }}>
                         {opt.description}
                       </Typography>
                     </Box>
-                  ))}
+                    );
+                  })}
                 </Box>
               )}
               {Array.isArray(repoAnalysis.requiredServices) && repoAnalysis.requiredServices.length > 0 && (
