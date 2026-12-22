@@ -229,6 +229,41 @@ export class ProductCatalogService {
   initializeStandardCatalog(): void {
     if (this.plans.size > 0) return;
 
+    // 0. Hosting Básico PHP (Solo PHP, Archivos, FTP, MySQL)
+    const phpBasicProduct = this.createProduct({
+      id: 'prod-php-basic',
+      name: 'Hosting PHP',
+      code: 'prod-php-basic',
+      category: ProductCategory.WEB_HOSTING,
+    });
+    const phpBasicPlan = this.createPlan({
+      id: 'plan-php-basic',
+      productId: phpBasicProduct.id,
+      name: 'Velupi Hosting Básico PHP',
+      code: 'php-basic',
+      infrastructureMode: 'SHARED',
+    });
+    this.publishPlanVersion({
+      id: 'ver-php-basic-v1',
+      planId: phpBasicPlan.id,
+      version: 1,
+      quotas: {
+        cpuMilli: 1000,
+        memoryMb: 1024,
+        diskMb: 5120,
+        bandwidthMb: 25000,
+        maxApps: 0,
+        maxDomains: 1,
+        maxDatabases: 2,
+        hermesAccess: false,
+      },
+      prices: [
+        { currency: 'COP', billingCycle: BillingCycle.MONTHLY, priceCents: 2200000 },
+        { currency: 'COP', billingCycle: BillingCycle.ANNUAL, priceCents: 22000000 },
+      ],
+      effectiveFrom: new Date('2026-01-01'),
+    });
+
     // 1. WordPress
     const wpProduct = this.createProduct({
       id: 'prod-wp',
@@ -253,8 +288,8 @@ export class ProductCatalogService {
         diskMb: 10240,
         bandwidthMb: 50000,
         maxApps: 1,
-        maxDomains: 1,
-        maxDatabases: 1,
+        maxDomains: 2,
+        maxDatabases: 2,
         hermesAccess: false,
       },
       prices: [
@@ -264,17 +299,17 @@ export class ProductCatalogService {
       effectiveFrom: new Date('2026-01-01'),
     });
 
-    // 2. Cloud Apps
+    // 2. Contenedores Virtuales (Virtual Containers)
     const appProduct = this.createProduct({
       id: 'prod-cloud-apps',
-      name: 'Cloud Apps Docker',
+      name: 'Contenedores Virtuales Cloud',
       code: 'prod-cloud-apps',
       category: ProductCategory.CLOUD_APPS,
     });
     const appPlan = this.createPlan({
       id: 'plan-cloud-apps-pro',
       productId: appProduct.id,
-      name: 'Velupi Cloud Apps (Node/Python)',
+      name: 'Velupi Contenedores Virtuales Pro (Node/Python/Git)',
       code: 'cloud-apps-pro',
       infrastructureMode: 'SHARED',
     });

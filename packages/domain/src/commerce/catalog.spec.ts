@@ -174,4 +174,38 @@ describe('Epic COM-01 - Product Catalog & Versioned Plans', () => {
       catalog.getVersionById('non-existent-version-id');
     }).toThrow(PlanVersionNotFoundError);
   });
+
+  it('initializes standard catalog with explicit PHP Basic Hosting and Virtual Containers without mentioning Docker', () => {
+    const catalog = new ProductCatalogService();
+    catalog.initializeStandardCatalog();
+
+    const plans = catalog.listPlans();
+    expect(plans.length).toBeGreaterThanOrEqual(4);
+
+    // 1. Explicit PHP Basic Hosting (WEB_HOSTING) separate from WordPress
+    const phpBasic = catalog.getPlanByCode('php-basic');
+    expect(phpBasic).toBeDefined();
+    expect(phpBasic?.product?.category).toBe(ProductCategory.WEB_HOSTING);
+    expect(phpBasic?.activeVersion?.quotas.maxDomains).toBeGreaterThanOrEqual(1);
+
+    // 2. WordPress Hosting
+    const wpStarter = catalog.getPlanByCode('wp-starter');
+    expect(wpStarter).toBeDefined();
+    expect(wpStarter?.product?.category).toBe(ProductCategory.WORDPRESS);
+
+    // 3. Cloud Apps - Virtual Containers
+    const cloudApps = catalog.getPlanByCode('cloud-apps-pro');
+    expect(cloudApps).toBeDefined();
+    expect(cloudApps?.product?.category).toBe(ProductCategory.CLOUD_APPS);
+
+    // 4. White-label rule: zero mentions of Docker, Hestia, Dokploy or Traefik in commercial catalog
+    for (const plan of plans) {
+      const combinedNames = `${plan.name} ${plan.product?.name || ''}`.toLowerCase();
+      expect(combinedNames).not.toContain('docker');
+      expect(combinedNames).not.toContain('hestia');
+      expect(combinedNames).not.toContain('dokploy');
+      expect(combinedNames).not.toContain('traefik');
+    }
+    expect(cloudApps?.product?.name.toLowerCase()).toMatch(/contenedores virtuales|virtual container/);
+  });
 });

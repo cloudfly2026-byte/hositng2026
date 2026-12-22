@@ -64,20 +64,20 @@ describe('VELUPI — Dynamic Navigation & Capabilities Enforcement (Frontend TDD
     render(<Sidebar capabilities={hostingCapabilities} />);
 
     // Must be present
-    expect(screen.getAllByText('Hosting Web').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Hosting PHP').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('File Manager').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Databases').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Email Manager').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('DNS Manager').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Correo Electrónico').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Dominios').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Billing & Invoices').length).toBeGreaterThanOrEqual(1);
 
     // Uncontracted products must NOT be rendered in operative menu
-    expect(screen.queryByText('Cloud Apps')).toBeNull();
+    expect(screen.queryByText('Contenedores Virtuales')).toBeNull();
     expect(screen.queryByText('Application Gateway')).toBeNull();
     expect(screen.queryByText('Microservices Studio')).toBeNull();
   });
 
-  it('renders ONLY container tools when tenant has a Cloud Apps plan', () => {
+  it('renders ONLY virtual container tools when tenant has a Virtual Containers plan', () => {
     const cloudAppsCapabilities: EffectiveCapabilities = {
       organization: {
         id: 'org-tenant-apps',
@@ -102,14 +102,14 @@ describe('VELUPI — Dynamic Navigation & Capabilities Enforcement (Frontend TDD
 
     render(<Sidebar capabilities={cloudAppsCapabilities} />);
 
-    expect(screen.getAllByText('Cloud Apps').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Contenedores Virtuales').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Application Gateway').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('DNS Manager').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Dominios').length).toBeGreaterThanOrEqual(1);
 
-    // Hosting Web and Billing must NOT be rendered for Developer without hosting plan
-    expect(screen.queryByText('Hosting Web')).toBeNull();
+    // Hosting PHP and Billing must NOT be rendered for Developer without hosting plan
+    expect(screen.queryByText('Hosting PHP')).toBeNull();
     expect(screen.queryByText('File Manager')).toBeNull();
-    expect(screen.queryByText('Email Manager')).toBeNull();
+    expect(screen.queryByText('Correo Electrónico')).toBeNull();
     expect(screen.queryByText('Billing & Invoices')).toBeNull();
   });
 
@@ -143,8 +143,8 @@ describe('VELUPI — Dynamic Navigation & Capabilities Enforcement (Frontend TDD
     expect(screen.getAllByText('Contratar Plan').length).toBeGreaterThanOrEqual(1);
 
     // Operative modules must NOT appear
-    expect(screen.queryByText('Hosting Web')).toBeNull();
-    expect(screen.queryByText('Cloud Apps')).toBeNull();
+    expect(screen.queryByText('Hosting PHP')).toBeNull();
+    expect(screen.queryByText('Contenedores Virtuales')).toBeNull();
     expect(screen.queryByText('Databases')).toBeNull();
     expect(screen.queryByText('Microservices Studio')).toBeNull();
 
@@ -200,13 +200,13 @@ describe('VELUPI — Dynamic Navigation & Capabilities Enforcement (Frontend TDD
     };
 
     const { rerender } = render(<Sidebar capabilities={capsOrg1} />);
-    expect(screen.getAllByText('Hosting Web').length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('Cloud Apps')).toBeNull();
+    expect(screen.getAllByText('Hosting PHP').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Contenedores Virtuales')).toBeNull();
 
     // User switches organization -> rerender with Org 2 capabilities
     rerender(<Sidebar capabilities={capsOrg2} />);
-    expect(screen.queryByText('Hosting Web')).toBeNull();
-    expect(screen.getAllByText('Cloud Apps').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Hosting PHP')).toBeNull();
+    expect(screen.getAllByText('Contenedores Virtuales').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Billing & Invoices')).toBeNull();
   });
 

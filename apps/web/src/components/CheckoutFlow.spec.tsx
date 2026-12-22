@@ -41,11 +41,13 @@ vi.mock('next/link', () => ({
 
 describe('Velupi Checkout & Onboarding UI Flow (UC-NEW-001)', () => {
   it('renders CartPage with catalog plans and cycle switcher', () => {
-    render(<CartPage />);
+    const { container } = render(<CartPage />);
     expect(screen.getByText('Tu Carrito de Compra Cloud')).toBeDefined();
     expect(screen.getByText('Facturación Mensual')).toBeDefined();
+    expect(screen.getAllByText(/Velupi Hosting Básico PHP/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Velupi WordPress Starter/).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(/Velupi Cloud Apps/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Velupi Contenedores Virtuales Pro/).length).toBeGreaterThanOrEqual(1);
+    expect(container.textContent?.toLowerCase() || '').not.toContain('docker');
   });
 
   it('renders RegisterPage with email form and Google/GitHub OAuth buttons', () => {

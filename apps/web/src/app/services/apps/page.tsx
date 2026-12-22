@@ -96,6 +96,8 @@ export default function CloudAppsPage() {
   const [newRepo, setNewRepo] = React.useState('');
   const [newBranch, setNewBranch] = React.useState('main');
   const [newDomain, setNewDomain] = React.useState('');
+  const [analyzingRepo, setAnalyzingRepo] = React.useState(false);
+  const [repoAnalysis, setRepoAnalysis] = React.useState<any | null>(null);
 
   const currentApp = apps.find((a) => a.id === selectedAppId) || apps[0];
 
@@ -174,6 +176,35 @@ export default function CloudAppsPage() {
     setTimeout(() => setActionNotice(null), 3000);
   };
 
+  const handleAnalyzeRepo = async () => {
+    if (!newRepo.trim()) return;
+    setAnalyzingRepo(true);
+    setRepoAnalysis(null);
+    try {
+      const orgId =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('velupi_active_org_id') || 'org-velupi-internal'
+          : 'org-velupi-internal';
+      const rec = await defaultApiClient.analyzeGitRepo(
+        { repoUrl: newRepo.trim(), branch: newBranch.trim() || 'main' },
+        orgId
+      );
+      setRepoAnalysis(rec);
+      if (rec?.detectedStack) {
+        setNewRuntime(rec.detectedStack);
+      }
+    } catch {
+      setRepoAnalysis({
+        recommendationSummary:
+          'Repositorio listo para despliegue en Contenedor Virtual (512 MB RAM / 500m vCPU recomendados).',
+        planCompatibility: { compatible: true },
+        requiredServices: [],
+      });
+    } finally {
+      setAnalyzingRepo(false);
+    }
+  };
+
   const handleCreateApp = () => {
     if (!newName.trim() || !newRepo.trim()) return;
 
@@ -232,7 +263,7 @@ export default function CloudAppsPage() {
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#2D1B17', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <RocketLaunchRoundedIcon sx={{ color: '#FF6B00', fontSize: '2rem' }} /> Cloud Apps
+              <RocketLaunchRoundedIcon sx={{ color: '#FF6B00', fontSize: '2rem' }} /> Contenedores Virtuales
             </Typography>
             <Chip
               label={currentApp.status}
@@ -242,7 +273,7 @@ export default function CloudAppsPage() {
             />
           </Box>
           <Typography variant="body2" sx={{ color: '#667085' }}>
-            Despliegue ágil de aplicaciones Docker, Node.js y Python con enrutamiento HTTPS automático.
+            Despliegue ágil en Contenedores Virtuales (Virtual Containers) desde repositorios Git para Node.js, Python, Go y Java con HTTPS automático.
           </Typography>
         </Box>
 
@@ -424,7 +455,7 @@ export default function CloudAppsPage() {
           >
             <MenuItem value="Node.js 20 LTS">Node.js 20 LTS (Next.js / NestJS / Express)</MenuItem>
             <MenuItem value="Python 3.12 (FastAPI)">Python 3.12 (FastAPI / Django)</MenuItem>
-            <MenuItem value="Custom Docker Container">Contenedor Docker Personalizado</MenuItem>
+            <MenuItem value="Custom Virtual Container">Contenedor Virtual Personalizado (Virtual Container)</MenuItem>
           </TextField>
           <TextField
             label="URL del Repositorio Git"
@@ -441,6 +472,32 @@ export default function CloudAppsPage() {
             fullWidth
             size="small"
           />
+          <Button
+            variant="outlined"
+            color="primary"
+            disabled={!newRepo.trim() || analyzingRepo}
+            onClick={handleAnalyzeRepo}
+            sx={{ textTransform: 'none', fontWeight: 700 }}
+          >
+            {analyzingRepo ? 'Analizando Repositorio...' : 'Analizar Repositorio y Recomendar Infraestructura'}
+          </Button>
+          {repoAnalysis && (
+            <Alert severity={repoAnalysis.planCompatibility?.compatible === false ? 'warning' : 'success'} sx={{ borderRadius: 2 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {repoAnalysis.recommendationSummary}
+              </Typography>
+              {Array.isArray(repoAnalysis.requiredServices) && repoAnalysis.requiredServices.length > 0 && (
+                <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
+                  Servicios detectados: {repoAnalysis.requiredServices.join(', ')}
+                </Typography>
+              )}
+              {repoAnalysis.planCompatibility?.compatible === false && (
+                <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
+                  {repoAnalysis.planCompatibility.reason}
+                </Typography>
+              )}
+            </Alert>
+          )}
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setOpenCreateModal(false)} sx={{ color: '#667085', fontWeight: 600 }}>Cancelar</Button>

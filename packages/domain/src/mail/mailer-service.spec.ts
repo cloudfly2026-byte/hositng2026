@@ -109,5 +109,61 @@ describe('MailerService — Velupi Transactional Email Service', () => {
     expect(callArgs.html).toContain('WordPress Pro');
     expect(callArgs.html).toContain('https://app.velupi.com');
   });
+
+  it('sends order confirmation, virtual container deployed/failed, domain routing and lifecycle emails with zero Docker leaks', async () => {
+    await mailer.sendOrderConfirmationInvoiceEmail({
+      toEmail: 'cliente@velupi.com',
+      fullName: 'Cliente Prueba',
+      planName: 'Velupi Contenedores Virtuales Pro',
+      orderNumber: 'VEL-1001',
+      totalFormatted: '$65.450 COP',
+      panelUrl: 'https://app.velupi.com',
+    });
+
+    await mailer.sendVirtualContainerDeployedEmail({
+      toEmail: 'cliente@velupi.com',
+      fullName: 'Cliente Prueba',
+      appName: 'API Pagos',
+      repoUrl: 'https://github.com/acme/api.git',
+      branch: 'main',
+      detectedStack: 'Node.js 20 LTS (NestJS)',
+      appUrl: 'https://api.miempresa.com',
+      panelUrl: 'https://app.velupi.com',
+    });
+
+    await mailer.sendVirtualContainerFailedEmail({
+      toEmail: 'cliente@velupi.com',
+      fullName: 'Cliente Prueba',
+      appName: 'API Pagos',
+      stage: 'BUILD',
+      logExcerpt: 'Error: Cannot find module @acme/core',
+      panelUrl: 'https://app.velupi.com',
+    });
+
+    await mailer.sendDomainRoutingInstructionsEmail({
+      toEmail: 'cliente@velupi.com',
+      fullName: 'Cliente Prueba',
+      hostname: 'api.miempresa.com',
+      targetType: 'VIRTUAL_CONTAINER',
+      targetIp: '169.58.220.244',
+      panelUrl: 'https://app.velupi.com',
+    });
+
+    await mailer.sendQuotaAndLifecycleAlertEmail({
+      toEmail: 'cliente@velupi.com',
+      fullName: 'Cliente Prueba',
+      alertType: 'GRACE_PERIOD',
+      message: 'Tu suscripción entró en período de gracia de 5 días.',
+      panelUrl: 'https://app.velupi.com',
+    });
+
+    expect(mockTransport.sendMail).toHaveBeenCalledTimes(5);
+    for (const call of mockTransport.sendMail.mock.calls) {
+      const combined = `${call[0].subject} ${call[0].html}`.toLowerCase();
+      expect(combined).not.toContain('docker');
+      expect(combined).not.toContain('hestia');
+      expect(combined).not.toContain('traefik');
+    }
+  });
 });
 

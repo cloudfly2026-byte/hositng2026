@@ -108,9 +108,9 @@ export function Sidebar({
 
   const categoriesOrder: ModuleCategory[] = [
     'GENERAL',
+    'NETWORK_DOMAINS',
     'WEB_HOSTING',
     'CLOUD_SERVICES',
-    'NETWORK_DOMAINS',
     'ADMINISTRATION',
   ];
 
@@ -339,11 +339,11 @@ export function Sidebar({
                                     py: 0.6,
                                     px: 1.5,
                                     mb: 0.2,
-                                    color: isSubActive ? '#67e8f9' : '#9ca3af',
-                                    backgroundColor: isSubActive ? 'rgba(6, 182, 212, 0.08)' : 'transparent',
+                                    color: isSubActive ? '#FF6B00' : '#667085',
+                                    backgroundColor: isSubActive ? 'rgba(255, 107, 0, 0.08)' : 'transparent',
                                     '&:hover': {
-                                      backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                                      color: '#f3f4f6',
+                                      backgroundColor: 'rgba(255, 107, 0, 0.04)',
+                                      color: '#FF6B00',
                                     },
                                   }}
                                 >

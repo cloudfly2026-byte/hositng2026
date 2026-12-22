@@ -30,22 +30,23 @@ describe('Modular Navigation & White-Label Components', () => {
   it('renders breadcrumbs dynamically for current route', () => {
     render(<Breadcrumbs currentPath="/dns" />);
     expect(screen.getByText('Velupi Cloud')).toBeDefined();
-    expect(screen.getByText('DNS Manager')).toBeDefined();
+    expect(screen.getByText('Dominios')).toBeDefined();
   });
 
   it('renders sidebar with all primary categories and module names', () => {
     render(<Sidebar userRole="OWNER" />);
     // Check key modules (using getAllByText because responsive desktop + mobile drawers are rendered)
-    expect(screen.getAllByText('Hosting Web').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Dominios').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Correo Electrónico').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Hosting PHP').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('File Manager').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Databases').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('DNS Manager').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Cloud Apps').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Contenedores Virtuales').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Microservices Studio').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Billing & Invoices').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('enforces strict white-label integrity across rendered sidebar and breadcrumbs', () => {
+  it('enforces strict white-label integrity across rendered sidebar and breadcrumbs (zero Docker/Hestia/Traefik)', () => {
     const { container } = render(
       <div>
         <Sidebar userRole="OWNER" />
@@ -56,8 +57,11 @@ describe('Modular Navigation & White-Label Components', () => {
 
     // Forbidden provider and port names
     expect(textContent).not.toContain('hestia');
+    expect(textContent).not.toContain('docker');
     expect(textContent).not.toContain('dokploy');
     expect(textContent).not.toContain('traefik');
+    expect(textContent).not.toContain('radicale');
+    expect(textContent).not.toContain('bind9');
     expect(textContent).not.toContain('8083');
   });
 

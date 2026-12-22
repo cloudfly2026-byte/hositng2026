@@ -8,6 +8,7 @@ import { WebhooksController } from './webhooks/webhooks.controller';
 import { AuthController } from './auth/auth.controller';
 import { HostingController } from './hosting/hosting.controller';
 import { DnsController } from './dns/dns.controller';
+import { DomainsController } from './dns/domains.controller';
 import { CloudAppsController } from './cloud-apps/cloud-apps.controller';
 import { ProvisioningController } from './provisioning/provisioning.controller';
 import { BillingController } from './billing/billing.controller';
@@ -32,6 +33,7 @@ import {
   JwtSecurityService,
   HostingManagementService,
   DnsManagerService,
+  SharedDomainService,
   CloudAppsService,
   ProvisioningWorkerService,
   SubscriptionService,
@@ -62,6 +64,7 @@ export const globalOrdersStore = new Map<string, Order>();
     AuthController,
     HostingController,
     DnsController,
+    DomainsController,
     CloudAppsController,
     ProvisioningController,
     BillingController,
@@ -232,6 +235,12 @@ export const globalOrdersStore = new Map<string, Order>();
     {
       provide: DnsManagerService,
       useFactory: () => new DnsManagerService(),
+    },
+    {
+      provide: SharedDomainService,
+      useFactory: (dnsManager: DnsManagerService, transport: any) =>
+        new SharedDomainService(dnsManager, transport),
+      inject: [DnsManagerService, 'HESTIA_DNS_TRANSPORT'],
     },
     {
       provide: HestiaDnsAdapter,

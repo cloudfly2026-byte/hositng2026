@@ -1,10 +1,10 @@
 # NEXT_STEPS.md — Plan Técnico Priorizado y Hoja de Ruta Operativa
 
 **Proyecto**: Velupi Cloud Platform / Microservices Studio & Commerce Engine  
-**Fecha de actualización**: 16 de Octubre de 2026 (Fase de Reconciliación Documental y Validación Comercial)  
+**Fecha de actualización**: 20 de Octubre de 2026 (Fase de Reconciliación Documental, Validación Comercial & Suite Velupi Mail + DAV)  
 **Metodología**: TDD Obligatorio (Red → Green → Refactor)  
 **Documento rector**: `AGENTS.md`  
-**Métricas acumuladas reales**: **52 suites de prueba, 409 pruebas aprobadas (100% GREEN, 0 fallos, 0 omitidas)**. Base de datos con **16 tablas relacionales activas** en PostgreSQL 16.
+**Métricas acumuladas reales**: **57 suites de prueba, 512 pruebas aprobadas (100% GREEN, 0 fallos, 0 omitidas)**. Base de datos con **16 tablas relacionales activas** en PostgreSQL 16.
 
 ---
 
@@ -38,10 +38,16 @@
 [Integración Oficial OAuth Google/GitHub Real] ✅ CONSOLIDADO (Flujos PKCE activos y verificados en vivo)
                          │
                          ▼
-[Aprovisionamiento Físico con Cliente Real]    ✅ CONSOLIDADO (Orquestador BullMQ + Hestia/Docker)
+[Aprovisionamiento Físico con Cliente Real]    ✅ CONSOLIDADO (Orquestador BullMQ + Hestia/Docker + easysnotes.com)
+                         │
+                         ▼
+[Módulo Super Admin Clientes & Desaprovisión]  ✅ CONSOLIDADO (/admin/customers + purga integral en cascada)
                          │
                          ▼
 [Sprint QA Funcional E2E del Frontend Playwright]✅ CONSOLIDADO (Inventario, 7 roles, Desktop/Tablet/Mobile)
+                         │
+                         ▼
+[Velupi Mail + CalDAV/CardDAV (Radicale 3.8.3)]✅ CONSOLIDADO (https://webmail.velupi.com + Contactos & Calendario)
 ```
 
 ---
@@ -89,14 +95,16 @@
 | Paquete / App | Suites | Pruebas | Estado |
 |---|---|---|---|
 | `@cloudfly/contracts` | - | Tipos TypeScript | COMPILADO 100% |
-| `@cloudfly/domain` | 19 | 168 | 100% GREEN |
+| `@cloudfly/domain` | 21 | 191 | 100% GREEN |
 | `@cloudfly/persistence` | 2 | 17 | 100% GREEN |
-| `@cloudfly/deployment-adapters` | 4 | 19 | 100% GREEN |
-| `apps/api` | 16 | 168 | 100% GREEN |
-| `apps/web` | 6 | 41 | 100% GREEN |
+| `@cloudfly/deployment-adapters` | 4 | 21 | 100% GREEN |
+| `apps/api` | 17 | 178 | 100% GREEN |
+| `apps/web` | 6 | 42 | 100% GREEN |
 | `wordpress` (Sunchi Theme) | 1 | 12 | 100% GREEN |
+| `roundcube` (Velupi Mail Skin) | 1 | 51 | 100% GREEN |
+| **TOTAL VITEST MONOREPO** | **57** | **512** | **100% GREEN (0 fallos, 0 omitidos)** |
 | `E2E Playwright` (`app.velupi.com`) | 5 | 18 | VERIFICADO EN PRODUCCIÓN |
-| **TOTAL GENERAL RUNNER** | **53** | **427** | **100% GREEN (0 fallos, 0 omitidos)** |
+| `Velupi DAV Live Verification` (`verify-radicale.mjs`) | 1 | 19 | VERIFICADO EN PRODUCCIÓN |
 
 ---
 

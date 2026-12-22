@@ -355,5 +355,130 @@ export class MailerService {
       html,
     });
   }
+
+  async sendOrderConfirmationInvoiceEmail(options: {
+    toEmail: string;
+    fullName: string;
+    planName: string;
+    orderNumber: string;
+    totalFormatted: string;
+    panelUrl: string;
+  }): Promise<SendEmailResult> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 1px solid #F2E8DC; border-radius: 12px; padding: 32px; color: #2D1B17;">
+        <h2 style="color: #FF6B00; margin-top: 0;">Velupi Cloud Platform</h2>
+        <p>Hola <strong>${options.fullName}</strong>, confirmamos el pago de tu pedido <code>${options.orderNumber}</code>.</p>
+        <div style="background: #FFFFFF; border: 1px solid #F2E8DC; border-radius: 8px; padding: 18px; margin: 16px 0;">
+          <div><strong>Plan:</strong> ${options.planName}</div>
+          <div><strong>Total pagado (IVA incluido):</strong> ${options.totalFormatted}</div>
+        </div>
+        <a href="${options.panelUrl}" style="display: inline-block; background: #FF6B00; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 8px;">Entrar a mi Panel de Control</a>
+      </div>
+    `;
+    return this.sendMail({
+      to: options.toEmail,
+      subject: `Confirmación de compra y factura Velupi — ${options.orderNumber}`,
+      html,
+    });
+  }
+
+  async sendDomainRoutingInstructionsEmail(options: {
+    toEmail: string;
+    fullName: string;
+    hostname: string;
+    targetType: 'PHP_HOSTING' | 'VIRTUAL_CONTAINER';
+    targetIp: string;
+    panelUrl: string;
+  }): Promise<SendEmailResult> {
+    const targetLabel =
+      options.targetType === 'VIRTUAL_CONTAINER' ? 'Contenedor Virtual' : 'Hosting PHP';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 1px solid #F2E8DC; border-radius: 12px; padding: 32px; color: #2D1B17;">
+        <h2 style="color: #FF6B00; margin-top: 0;">Configuración DNS en Velupi</h2>
+        <p>Hola <strong>${options.fullName}</strong>, tu host <strong>${options.hostname}</strong> ha sido asignado a <strong>${targetLabel}</strong>.</p>
+        <p>Si administras tu DNS externamente, crea un registro <strong>A</strong> apuntando a: <code>${options.targetIp}</code>.</p>
+        <a href="${options.panelUrl}/domains" style="display: inline-block; background: #FF6B00; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 8px;">Ver mis Dominios</a>
+      </div>
+    `;
+    return this.sendMail({
+      to: options.toEmail,
+      subject: `Instrucciones DNS para ${options.hostname} (${targetLabel})`,
+      html,
+    });
+  }
+
+  async sendVirtualContainerDeployedEmail(options: {
+    toEmail: string;
+    fullName: string;
+    appName: string;
+    repoUrl: string;
+    branch: string;
+    detectedStack: string;
+    appUrl: string;
+    panelUrl: string;
+  }): Promise<SendEmailResult> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 1px solid #F2E8DC; border-radius: 12px; padding: 32px; color: #2D1B17;">
+        <h2 style="color: #FF6B00; margin-top: 0;">¡Contenedor Virtual Activo!</h2>
+        <p>Hola <strong>${options.fullName}</strong>, tu aplicación <strong>${options.appName}</strong> se desplegó con éxito.</p>
+        <div style="background: #FFFFFF; border: 1px solid #F2E8DC; border-radius: 8px; padding: 18px; margin: 16px 0;">
+          <div><strong>Stack:</strong> ${options.detectedStack}</div>
+          <div><strong>Repositorio:</strong> ${options.repoUrl} (${options.branch})</div>
+          <div><strong>URL Activa:</strong> <a href="${options.appUrl}">${options.appUrl}</a></div>
+        </div>
+        <a href="${options.panelUrl}/services/apps" style="display: inline-block; background: #FF6B00; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 8px;">Ver Logs y Contenedor</a>
+      </div>
+    `;
+    return this.sendMail({
+      to: options.toEmail,
+      subject: `¡Despliegue exitoso! ${options.appName} ya está en línea`,
+      html,
+    });
+  }
+
+  async sendVirtualContainerFailedEmail(options: {
+    toEmail: string;
+    fullName: string;
+    appName: string;
+    stage: string;
+    logExcerpt: string;
+    panelUrl: string;
+  }): Promise<SendEmailResult> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 1px solid #F2E8DC; border-radius: 12px; padding: 32px; color: #2D1B17;">
+        <h2 style="color: #DC2626; margin-top: 0;">Error en despliegue de ${options.appName}</h2>
+        <p>Hola <strong>${options.fullName}</strong>, el despliegue falló en la etapa <strong>${options.stage}</strong>.</p>
+        <pre style="background: #1A1311; color: #10B981; padding: 14px; border-radius: 8px; overflow-x: auto;">${options.logExcerpt}</pre>
+        <a href="${options.panelUrl}/services/apps" style="display: inline-block; background: #FF6B00; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 8px;">Revisar Consola en Vivo</a>
+      </div>
+    `;
+    return this.sendMail({
+      to: options.toEmail,
+      subject: `Fallo en despliegue de ${options.appName} (${options.stage})`,
+      html,
+    });
+  }
+
+  async sendQuotaAndLifecycleAlertEmail(options: {
+    toEmail: string;
+    fullName: string;
+    alertType: 'QUOTA_80' | 'GRACE_PERIOD' | 'SUSPENDED';
+    message: string;
+    panelUrl: string;
+  }): Promise<SendEmailResult> {
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #FFFDF9; border: 1px solid #F2E8DC; border-radius: 12px; padding: 32px; color: #2D1B17;">
+        <h2 style="color: #FF6B00; margin-top: 0;">Aviso importante de tu cuenta Velupi</h2>
+        <p>Hola <strong>${options.fullName}</strong>,</p>
+        <p>${options.message}</p>
+        <a href="${options.panelUrl}/billing" style="display: inline-block; background: #FF6B00; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 8px;">Ir a Facturación y Planes</a>
+      </div>
+    `;
+    return this.sendMail({
+      to: options.toEmail,
+      subject: `Aviso de cuenta Velupi (${options.alertType})`,
+      html,
+    });
+  }
 }
 

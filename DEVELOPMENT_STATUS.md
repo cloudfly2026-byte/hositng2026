@@ -1,6 +1,6 @@
 # DEVELOPMENT_STATUS.md — Informe de Auditoría Técnica y Estado de Activación Operativa
 **Proyecto**: Velupi Cloud Platform / Microservices Studio & Commerce Engine  
-**Fecha de actualización**: 17 de Octubre de 2026 (Sprint Oficial de Activación en Vivo, Checkout Sandbox Wompi & Aprovisionamiento Automático)  
+**Fecha de actualización**: 20 de Octubre de 2026 (Sprint Oficial de Activación en Vivo, Checkout Wompi, Aprovisionamiento Automático & Velupi Mail + CalDAV/CardDAV)  
 **Auditor**: Principal Software Architect, Senior DevOps & Security Lead  
 **Estado del repositorio**: Rama `main` | Árbol limpio | Sincronizado con GitHub (`cloudfly2026-byte/hositng2026.git`)
 
@@ -9,23 +9,24 @@
 ## A. Resumen ejecutivo
 
 ### 1. Estado general
-Velupi Cloud Platform ha concluido el **Sprint de Validación en Vivo de Checkout Wompi Sandbox, Conciliación Transaccional y Retorno Autónomo**. La integración de la pasarela Wompi ha sido verificada tanto en el flujo de webhook criptográficamente firmado (HMAC SHA-256) como en la resolución automática de transacciones en la página de retorno (`https://app.velupi.com/checkout/return?id=1109555-1792243444-91875&env=test`).
+Velupi Cloud Platform ha concluido el **Sprint de Validación en Vivo de Checkout Wompi, Conciliación Transaccional, Aprovisionamiento Real y Suite de Correo Corporativo (Velupi Mail + CalDAV/CardDAV)**. La integración de la pasarela Wompi ha sido verificada tanto en el flujo de webhook criptográficamente firmado (HMAC SHA-256) como en la resolución automática de transacciones en la página de retorno (`https://app.velupi.com/checkout/return?id=1109555-1792243444-91875&env=test`).
 
 Se cumplen estrictamente las directrices mandatorias de `AGENTS.md`:
-- **Prohibido desplegar entornos residentes en local/WSL**: Toda la infraestructura corre en VPS `169.58.220.244` (Docker Engine 29.9.0) y VPS `89.117.147.134` (HestiaCP & BIND9).
+- **Prohibido desplegar entornos residentes en local/WSL**: Toda la infraestructura corre en VPS `169.58.220.244` (Docker Engine 29.9.0) y VPS `89.117.147.134` (HestiaCP, BIND9 & Velupi Mail/Radicale).
 - **Flujo de trabajo**: Codificación → Push a `main` → Deploy automatizado vía GitHub Actions (compilación GHCR + Docker Compose por SSH).
 - **Protección de infraestructura**: Cero mutaciones no autorizadas sobre DNS público, firewall o bases de datos de clientes.
 - **TDD Riguroso**: Red → Green → Refactor aplicado en el 100% de los módulos.
 
 ### 2. Métricas de verificación operativa (Auditoría Real)
-- **Vitest**: **46 suites de prueba, 340 pruebas aprobadas (100% GREEN, 0 fallidas, 0 omitidas)**.
+- **Vitest**: **57 suites de prueba, 512 pruebas aprobadas (100% GREEN, 0 fallidas, 0 omitidas)**.
 - **TypeScript Composite Mode (`tsc -b --force`)**: 0 errores en todos los paquetes y apps (`@cloudfly/contracts`, `@cloudfly/domain`, `@cloudfly/deployment-adapters`, `@cloudfly/persistence`, `@cloudfly/api`, `@cloudfly/web`).
-- **Next.js 15 Production Build**: **22 rutas compiladas y prerenderizadas con éxito** (`/`, `/cart`, `/register`, `/login`, `/checkout`, `/checkout/return`, `/orders/[orderId]`, `/account`, `/billing`, `/dns`, `/hosting`, etc.).
+- **Next.js 15 Production Build**: **23 rutas compiladas y prerenderizadas con éxito** (`/`, `/cart`, `/register`, `/login`, `/checkout`, `/checkout/return`, `/orders/[orderId]`, `/admin/customers`, `/account`, `/billing`, `/dns`, `/hosting`, etc.).
 - **URLs de Producción Verificadas con HTTPS y Let's Encrypt**:
   - `https://velupi.com`: `HTTP 200 OK` (WordPress optimizado con tema Velupi oficial, Nginx + Let's Encrypt en `89.117.147.134`).
   - `https://app.velupi.com`: `HTTP 200 OK` (Next.js 15 vía Traefik v3.7 con Let's Encrypt en `169.58.220.244`).
   - `https://api.velupi.com/health`: `HTTP 200 OK` (NestJS API vía Traefik v3.7 con Let's Encrypt en `169.58.220.244`).
   - `https://portainer.velupi.com`: `HTTP 200 OK` (Portainer CE 2.45.2 vía Traefik v3.7 con Let's Encrypt en `169.58.220.244`).
+  - `https://webmail.velupi.com`: `HTTP 200 OK` (Velupi Mail sobre Roundcube 1.6.17 + CalDAV/CardDAV Radicale 3.8.3 con HSTS y Let's Encrypt en `89.117.147.134`).
 - **Resolución DNS Autoritativa**: Zona `velupi.com` en BIND9 resolviendo globalmente vía `8.8.8.8` y `1.1.1.1` (`@` y `www` a `89.117.147.134`; `app`, `api`, `portainer`, `status`, `docs`, `*.apps` a `169.58.220.244`).
 - **Módulo Comercial y Checkout E2E (`velupi_checkout` / UC-NEW-001)**: **VALIDADO DE EXTREMO A EXTREMO**. Flujo autónomo desde `https://app.velupi.com/cart` con soporte de enlaces directos para WordPress (`/cart?plan=<slug>&cycle=<cycle>`). Cotización inmutable en backend, IVA 19% Colombia, integración oficial Wompi Sandbox/Prod con firma criptográfica HMAC SHA-256, OAuth con PKCE Google/GitHub, protección anti-account-takeover, persistencia de carrito (CartDraft) y página de retorno no-autoritativa con polling activo.
 - **Unificación Visual de Portal (Warm Solar Light System)**: 100% de las 14 pantallas administrativas y comerciales unificadas con tarjetas blancas `#FFFFFF`, bordes sutiles cálidos `#F2E8DC`, fondos crema `#FFFDF9`, textos `#2D1B17` y acentos naranja solar `#FF6B00`.
@@ -199,19 +200,20 @@ Se implementó y verificó la prueba de integración de extremo a extremo en `ap
 
 ## I. Lista de Comprobación de Seguridad de Producción
 
-- [x] **TDD Estricto**: 45 suites, 311 pruebas aprobadas al 100% (0 fallos).
+- [x] **TDD Estricto**: 57 suites, 512 pruebas aprobadas al 100% (0 fallos).
 - [x] **Aislamiento Multi-Tenant**: Verificado con rechazo 403 en todas las llamadas cross-tenant.
-- [x] **Marca Blanca Radical**: Cero menciones a HestiaCP, Dokploy, Traefik, Portainer o BIND9 de cara al usuario.
+- [x] **Marca Blanca Radical**: Cero menciones a HestiaCP, Dokploy, Traefik, Portainer, Radicale o BIND9 de cara al usuario.
 - [x] **Cero Exposición de Secretos**: Saneamiento de repositorios, documentación y CI. Sin claves privadas en frontend o API.
 - [x] **Imágenes Docker Versionadas**: Eliminados tags `latest` en `docker-compose.prod.yml` (`traefik:v3.7.14`, `portainer/portainer-ce:2.45.2`, `postgres:16-alpine`, `redis:7-alpine`).
-- [x] **Restricción de Puertos Administrativos**: Puertos 4000, 3001, 9000, 9443 enlazados a `127.0.0.1`. Solo 80 y 443 expuestos al exterior.
+- [x] **Restricción de Puertos Administrativos**: Puertos 4000, 3001, 5432, 6379, 9000, 9443 y 5232 (Radicale) enlazados a `127.0.0.1`. Solo 80 y 443 expuestos al exterior.
 - [x] **Inicialización Segura de Portainer**: Cuenta maestra `admin` inicializada con token criptográfico seguro y versión 2.45.2 alineada con BoltDB.
-- [x] **Integridad de Base de Datos**: 11 tablas verificadas en PostgreSQL con prueba de volcado y restauración aislada completada exitosamente.
+- [x] **Integridad de Base de Datos**: 16 tablas verificadas en PostgreSQL con prueba de volcado y restauración aislada completada exitosamente.
 - [x] **Decisión Cloud Apps**: Mantenimiento oficial del motor in-house (Traefik v3.7 + Docker API).
 - [x] **BullMQ Real**: Worker durable con idempotencia, backoff exponencial, DLQ, límites por tenant y recuperación ante reinicio.
-- [x] **Wompi Sandbox**: Concatenación SHA-256 oficial + HMAC probado en suites unitarias y E2E.
-- [x] **Primer Cliente Real E2E**: Ciclo de vida completo validado para InnovaTech Solutions S.A.S. (#002).
+- [x] **Wompi Sandbox & Producción**: Concatenación SHA-256 oficial + HMAC probado en suites unitarias y E2E.
+- [x] **Primer Cliente Real E2E**: Ciclo de vida completo validado para InnovaTech Solutions S.A.S. (#002) y dominio real `easysnotes.com`.
 - [x] **Validación E2E Checkout UC-NEW-001**: 13 tareas completadas y verificadas con suite dedicada de 10 pruebas E2E.
+- [x] **Velupi Mail & CalDAV/CardDAV**: Skin corporativa desplegada en `https://webmail.velupi.com` con HSTS, favicon solar y servicio Radicale 3.8.3 integrado con Dovecot (19/19 checks en vivo).
 
 ---
 
@@ -223,6 +225,7 @@ Se implementó y verificó la prueba de integración de extremo a extremo en `ap
 | **Portal de Clientes** | `https://app.velupi.com` | `169.58.220.244` (Traefik $\rightarrow$ Next.js 15) | `HTTP 200 OK` (308 redirect) | Let's Encrypt YR1 (13 Ene 2027) |
 | **Control Plane API** | `https://api.velupi.com/health` | `169.58.220.244` (Traefik $\rightarrow$ NestJS) | `HTTP 200 OK` (308 redirect) | Let's Encrypt YR2 (13 Ene 2027) |
 | **Portainer Dashboard** | `https://portainer.velupi.com` | `169.58.220.244` (Traefik $\rightarrow$ Portainer CE 2.45.2) | `HTTP 200 OK` (308 redirect) | Let's Encrypt YR1 (13 Ene 2027) |
+| **Velupi Mail & DAV** | `https://webmail.velupi.com` | `89.117.147.134` (Nginx $\rightarrow$ Roundcube 1.6.17 + Radicale 3.8.3) | `HTTP 200 OK` (301 global + HSTS) | Let's Encrypt (Activo) |
 
 ---
 
@@ -961,39 +964,34 @@ Se cumplió de forma estricta la **regla de no creación manual**: todos los rec
 
 ---
 
-## P. Sprint Velupi Mail (20 de Octubre de 2026): Skin Profesional para Roundcube Webmail
+## P. Sprint Velupi Mail & CalDAV/CardDAV (20 de Octubre de 2026): Suite Corporativa de Correo, Contactos y Calendario
 
-### 1. Auditoría Inicial (Fase 1)
-- **Roundcube en vivo verificado** (solo lectura) en `https://webmail.velupi.com/` (alias de `mail.velupi.com`, HestiaCP `89.117.147.134`):
-  - Versión: **Roundcube 1.6.17** (`rcversion: 10617`), skin **Elastic** activa, `dark_mode_support: true`.
-  - Login estándar (`#rcmloginuser`, `#rcmloginpwd`, `#rcmloginsubmit`, `#login-form`, `#messagestack`). Listado de directorios servido con HTTP 403 (correcto).
-  - Endpoint SSO existente del Control Plane: `GET /hosting/sso/webmail` (sin cambios; no se implementa SSO nuevo).
-- **Branding**: fuente única `VELUPI_TOKENS` (`apps/web/src/theme/ThemeRegistry.tsx`) + logo oficial `apps/web/public/velupi-logo.png` (nube+sol con "V" y wordmark), reutilizado en la skin.
+### 1. Auditoría Inicial y Endurecimiento HTTPS / Dominio (Fase 1)
+- **Roundcube 1.6.17 en vivo verificado y activado** en `https://webmail.velupi.com/` (`89.117.147.134`):
+  - Configuración de certificado SSL Let's Encrypt, redirección global `301` desde dominios secundarios de webmail hacia `https://webmail.velupi.com/`, y cabeceras de seguridad HSTS (`Strict-Transport-Security`), `X-Frame-Options` y `X-Content-Type-Options`.
+  - Sustitución del isotipo y favicon por defecto de Roundcube por el logotipo oficial completo de `app.velupi.com` y el **favicon solar oficial de Velupi**.
+  - Endpoint SSO del Control Plane: `GET /hosting/sso/webmail` operativo y preservado.
 
-### 2. Implementación TDD (RED → GREEN → REFACTOR)
-- **Nueva skin child de Elastic**: `roundcube/skins/velupi/` (`meta.json` con `extends: "elastic"`; cero modificación del core de Roundcube; todas las funcionalidades, plugins y plantillas se heredan de Elastic).
-- **Tokens centralizados** en `css/variables.css` (único archivo a editar para rebranding futuro): paleta Warm Solar Light completa (`#FF6B00`, `#E85A00`, `#FF9100`, `#FFB800`, `#FFD54A`, `#FFFDF9`, `#FFF8ED`, `#FFFFFF`, `#F2E8DC`, `#2D1B17`, `#667085`, estados semánticos) + tipografías `Poppins`/`Inter` + elevaciones y radios.
-- **Parciales**: `layout.css` (shell), `login.css` (pantalla de login con logo oficial), `mail.css` (bandeja/lista/lectura), `compose.css` (redactor), `responsive.css` (3 paneles → tablet/móvil), `dark.css` (dark mode por `data-theme='dark'` persistido y por `prefers-color-scheme`).
-- **Runtime** `js/theme.js`: namespace global `VelupiTheme` (`init`/`setMode`/`toggle`), persistencia en `localStorage` (`velupi:mail-theme`), fallback a preferencia del SO, inyección del logo Velupi en el login. Sin `eval`, sin CDNs, sin tocar autenticación/IMAP/SMTP.
-- **Paquete instalable**: `roundcube/velupi-skin.zip` + documentación `roundcube/README.md`, `INSTALL.md`, `BRANDING.md`, `TEST_REPORT.md` (incluye procedimiento de rollback).
+### 2. Implementación TDD de Skin Velupi Mail (`roundcube/skins/velupi/`)
+- **Skin child de Elastic**: `roundcube/skins/velupi/` (`meta.json` con `extends: "elastic"`; cero modificación del core de Roundcube).
+- **Tokens centralizados** en `css/variables.css`: paleta Warm Solar Light completa (`#FF6B00`, `#E85A00`, `#FF9100`, `#FFB800`, `#FFD54A`, `#FFFDF9`, `#FFF8ED`, `#FFFFFF`, `#F2E8DC`, `#2D1B17`, `#667085`, tipografía de alto contraste y estados semánticos) + tipografías `Poppins`/`Inter`.
+- **Carga directa de parciales con cache-busting** en `templates/includes/layout.html`: enlaces `<link>` directos (`?s=<filemtime>`) sin cadenas `@import` para `variables.css`, `layout.css`, `login.css`, `mail.css`, `compose.css`, `responsive.css` y `dark.css`, mapeados 1:1 a los selectores reales de Elastic 1.6 (`#layout-menu`, `#taskmenu`, `#layout-sidebar`, `#mailboxlist`, `#messagelist-header`, `#message-content`, `#compose-content`, etc.).
+- **Runtime** `js/theme.js`: namespace global `VelupiTheme` (`init`/`setMode`/`toggle`), persistencia en `localStorage` (`velupi:mail-theme`), soporte de modo claro y oscuro (`body:not(.task-login)`), sin `eval`, sin CDNs externos.
 
-### 3. Métricas de Calidad
-- **Suite dedicada**: `roundcube/skins/velupi/__tests__/skin.spec.ts` — **22/22 pruebas (100% GREEN)**. RED verificado primero (ENOENT sobre `css/variables.css`).
-- **Suite Global del Monorepo**: **57 suites, 483 pruebas aprobadas (100% GREEN, 0 fallos)**. `pnpm typecheck`: 0 errores.
-- Cobertura de la spec: herencia Elastic, tokens oficiales, orden de imports, dark mode dual, breakpoints, assets (logo/thumbnail), white-label (sin Hestia/Traefik/Docker/CLI), CSP sin CDNs y seguridad del runtime JS.
+### 3. Servicio CalDAV / CardDAV (Radicale 3.8.3) e Integración de Contactos y Calendario
+- **Arquitectura segura y White-Label (`roundcube/DAV.md`)**:
+  - **Radicale 3.8.3** desplegado en entorno aislado (`/opt/radicale/venv`) bajo unidad systemd `radicale.service`, escuchando exclusivamente en loopback (`127.0.0.1:5232`).
+  - **Reverse Proxy Nginx**: expuesto bajo `https://webmail.velupi.com/dav/` y descubrimiento automático `/.well-known/caldav` y `/.well-known/carddav` (`HTTP 301`), con `Basic realm="Velupi Mail"` y UI web nativa deshabilitada (`[web] type = none`).
+  - **Autenticación unificada Dovecot**: validación directa contra el socket `/var/run/dovecot/auth-client` usando las mismas credenciales del buzón de correo (cero contraseñas duplicadas).
+  - **Auto-aprovisionamiento**: creación automática de las colecciones `def-addressbook` (*Contactos*) y `def-calendar` (*Calendario*) en el primer acceso de cada cuenta.
+- **Integración nativa en Roundcube**:
+  - Plugin `carddav` (5.1.4) con preset automático **Velupi Contactos** (`%u` / `%p` en tiempo de ejecución).
+  - Plugins `calendar`, `libcalendaring` y `libkolab` (3.6.1) configurados con `calendar_driver = caldav` hacia `https://webmail.velupi.com/dav/`, vista por defecto `agendaDay`, compatibilidad PHP 8 y dependencias auditadas (`pear/http_request2` 2.8.0 y `guzzlehttp/guzzle` 7.16.0; `composer audit` con **0 vulnerabilidades**).
 
-### 4. Estado de Despliegue
-- **PENDIENTE DE AUTORIZACIÓN**: la instalación en el host de correo (`/usr/share/roundcube/skins/velupi` + `$config['skin'] = 'velupi'` en `/etc/roundcube/config.inc.php`) es una mutación de infraestructura de producción y **no se ejecuta sin autorización explícita**. Procedimiento y rollback documentados en `roundcube/INSTALL.md`.
-- **QA en vivo pendiente**: la verificación visual/funcional real (login, lectura, redacción, envío, adjuntos, móvil) se ejecutará contra `https://webmail.velupi.com/` tras el despliegue autorizado y se anexará a `TEST_REPORT.md`. Ninguna prueba se marca E2E real sin ejecutarse.
-
-
-
-
-
-
-
-
-
-
+### 4. Métricas de Calidad y Verificación E2E en Producción
+- **Suite de Skin (`roundcube/skins/velupi/__tests__/skin.spec.ts`)**: **51/51 pruebas aprobadas (100% GREEN)**.
+- **Suite de Verificación DAV en Vivo (`scripts/verify-radicale.mjs`)**: **19/19 comprobaciones en producción aprobadas (100% GREEN)** + **5 escenarios E2E** (creación/lectura de eventos `.ics`, creación de contactos vCard `.vcf`, descubrimiento automático y limpieza DAV) verificados en modo claro y oscuro (`roundcube/TEST_REPORT.md`).
+- **Higiene de Seguridad**: rotación de contraseña del buzón corporativo y saneamiento de credenciales en documentación (`802bf5a`).
+- **Suite Global del Monorepo**: **57 suites ejecutadas, 512 pruebas aprobadas (100% GREEN, 0 fallos)**. `pnpm typecheck`: **0 errores**.
 
 

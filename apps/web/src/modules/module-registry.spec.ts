@@ -52,12 +52,12 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
     expect(whiteLabelResult.violations).toEqual([]);
   });
 
-  it('should catch any accidental leak of internal infrastructure provider names', () => {
+  it('should catch any accidental leak of internal infrastructure provider names including Docker', () => {
     const leakingRegistry: ModuleDefinition[] = [
       {
         id: 'bad-module',
-        title: 'HestiaCP Admin',
-        description: 'Manage with Dokploy and Traefik on port 8083',
+        title: 'HestiaCP & Docker Admin',
+        description: 'Manage with Dokploy, Radicale, BIND9 and Traefik on port 8083',
         path: '/hestia',
         icon: 'ErrorIcon',
         category: 'WEB_HOSTING',
@@ -68,9 +68,33 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
     expect(result.compliant).toBe(false);
     expect(result.violations.length).toBeGreaterThan(0);
     expect(result.violations.some((v) => v.includes('HestiaCP'))).toBe(true);
+    expect(result.violations.some((v) => v.includes('Docker'))).toBe(true);
     expect(result.violations.some((v) => v.includes('Dokploy'))).toBe(true);
     expect(result.violations.some((v) => v.includes('Traefik'))).toBe(true);
     expect(result.violations.some((v) => v.includes('8083'))).toBe(true);
+  });
+
+  it('should separate Dominios, Correo Electrónico, Hosting PHP and Contenedores Virtuales as distinct top-level modules', () => {
+    const dnsMod = MODULE_REGISTRY.find((m) => m.id === 'dns');
+    const emailMod = MODULE_REGISTRY.find((m) => m.id === 'emails');
+    const hostingMod = MODULE_REGISTRY.find((m) => m.id === 'hosting');
+    const appsMod = MODULE_REGISTRY.find((m) => m.id === 'apps');
+
+    expect(dnsMod?.title).toBe('Dominios');
+    expect(dnsMod?.category).toBe('NETWORK_DOMAINS');
+
+    expect(emailMod?.title).toBe('Correo Electrónico');
+    expect(emailMod?.category).toBe('NETWORK_DOMAINS');
+
+    expect(hostingMod?.title).toBe('Hosting PHP');
+    expect(hostingMod?.category).toBe('WEB_HOSTING');
+    // Email accounts must NOT be nested/duplicated inside Hosting PHP
+    const hostingSubIds = (hostingMod?.subItems || []).map((s) => s.id);
+    expect(hostingSubIds).not.toContain('hosting-emails');
+    expect(hostingSubIds).toContain('hosting-ftp');
+
+    expect(appsMod?.title).toBe('Contenedores Virtuales');
+    expect(appsMod?.category).toBe('CLOUD_SERVICES');
   });
 
   it('should generate accurate breadcrumbs from pathnames', () => {
@@ -85,16 +109,13 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
     const hostingCrumbs = getBreadcrumbs('/hosting');
     expect(hostingCrumbs).toEqual([
       { title: 'Velupi Cloud', path: '/' },
-      { title: 'Hosting Web', path: '/hosting' },
+      { title: 'Hosting PHP', path: '/hosting' },
     ]);
 
-    // Sub-item in DNS Manager
-    const dnsRecordsCrumbs = getBreadcrumbs('/dns/records');
-    expect(dnsRecordsCrumbs).toEqual([
-      { title: 'Velupi Cloud', path: '/' },
-      { title: 'DNS Manager', path: '/dns' },
-      { title: 'Registros DNS', path: '/dns/records' },
-    ]);
+    // Sub-item in Dominios
+    const dnsRecordsCrumbs = getBreadcrumbs('/dns');
+    expect(dnsRecordsCrumbs[0]).toEqual({ title: 'Velupi Cloud', path: '/' });
+    expect(dnsRecordsCrumbs[1].title).toBe('Dominios');
 
     // Deep sub-item in Databases
     const dbCrumbs = getBreadcrumbs('/databases/users');
@@ -106,12 +127,17 @@ describe('Module Registry & White-Label Architecture (TDD)', () => {
   });
 
   it('should group modules by category correctly', () => {
+    const domainAndMailModules = getModulesByCategory('NETWORK_DOMAINS');
+    const domainAndMailIds = domainAndMailModules.map((m) => m.id);
+    expect(domainAndMailIds).toContain('dns');
+    expect(domainAndMailIds).toContain('emails');
+
     const hostingModules = getModulesByCategory('WEB_HOSTING');
     const hostingIds = hostingModules.map((m) => m.id);
     expect(hostingIds).toContain('hosting');
     expect(hostingIds).toContain('files');
     expect(hostingIds).toContain('databases');
-    expect(hostingIds).toContain('emails');
+    expect(hostingIds).not.toContain('emails');
     expect(hostingIds).toContain('ssl');
     expect(hostingIds).toContain('backups');
 

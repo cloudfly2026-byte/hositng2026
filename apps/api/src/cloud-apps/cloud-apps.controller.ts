@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   CloudAppsService,
+  GitRepoAnalyzerService,
   Service,
   ResourceAllocation,
   ServiceSource,
@@ -41,7 +42,35 @@ export interface BindDomainDto {
 @Controller('apps')
 @UseGuards(JwtAuthGuard, HttpTenantGuard)
 export class CloudAppsController {
+  private readonly repoAnalyzer = new GitRepoAnalyzerService();
+
   constructor(private readonly cloudAppsService: CloudAppsService) {}
+
+  @Post('analyze-repo')
+  async analyzeRepository(
+    @Headers('x-tenant-id') _tenantId: string,
+    @Body()
+    body: {
+      repoUrl: string;
+      branch?: string;
+      availableMemoryMb?: number;
+      availableCpuMilli?: number;
+    }
+  ) {
+    if (!body?.repoUrl || !body.repoUrl.trim()) {
+      throw new HttpException('repoUrl is required', HttpStatus.BAD_REQUEST);
+    }
+    return this.repoAnalyzer.analyzeRemoteRepo(
+      body.repoUrl,
+      body.branch || 'main',
+      {
+        availableMemoryMb: body.availableMemoryMb ?? 4096,
+        availableCpuMilli: body.availableCpuMilli ?? 2000,
+        hasPhpHosting: false,
+        hasVirtualContainers: true,
+      }
+    );
+  }
 
   private makeContext(tenantId: string): AuthorizedContext {
     return {

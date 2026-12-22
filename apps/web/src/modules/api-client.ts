@@ -563,6 +563,147 @@ export class ApiClient {
       method: 'DELETE',
     });
   }
+
+  // Shared Multi-Node Domains & Subdomains Management
+  async getDomainsOverview(): Promise<any> {
+    return this.request<any>('/domains');
+  }
+
+  async registerRootDomain(payload: {
+    domain: string;
+    targetType: 'PHP_HOSTING' | 'VIRTUAL_CONTAINER';
+    targetServiceId?: string;
+    dnsMode?: 'VELUPI_NS' | 'EXTERNAL';
+    enableMailRecords?: boolean;
+  }): Promise<any> {
+    return this.request<any>('/domains', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async createSubdomain(
+    rootDomain: string,
+    payload: {
+      subdomainPrefix: string;
+      targetType: 'PHP_HOSTING' | 'VIRTUAL_CONTAINER';
+      targetServiceId?: string;
+    }
+  ): Promise<any> {
+    return this.request<any>(`/domains/${encodeURIComponent(rootDomain)}/subdomains`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async retargetRootDomain(
+    rootDomain: string,
+    payload: {
+      newTargetType: 'PHP_HOSTING' | 'VIRTUAL_CONTAINER';
+      targetServiceId?: string;
+    }
+  ): Promise<any> {
+    return this.request<any>(`/domains/${encodeURIComponent(rootDomain)}/target`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteSubdomainBinding(rootDomain: string, bindingId: string): Promise<any> {
+    return this.request<any>(
+      `/domains/${encodeURIComponent(rootDomain)}/bindings/${encodeURIComponent(bindingId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  }
+
+  // Hosting PHP: Sites, Domain Options, FTP & MySQL
+  async listHostingSites(): Promise<any[]> {
+    return this.request<any[]>('/hosting/sites');
+  }
+
+  async createHostingSite(payload: { domain: string; type?: string; phpVersion?: string }): Promise<any> {
+    return this.request<any>('/hosting/sites', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async addWebDomainAlias(domain: string, alias: string): Promise<any> {
+    return this.request<any>(`/hosting/sites/${encodeURIComponent(domain)}/aliases`, {
+      method: 'POST',
+      body: JSON.stringify({ alias }),
+    });
+  }
+
+  async updateWebDomainDocroot(domain: string, docroot: string): Promise<any> {
+    return this.request<any>(`/hosting/sites/${encodeURIComponent(domain)}/docroot`, {
+      method: 'PATCH',
+      body: JSON.stringify({ docroot }),
+    });
+  }
+
+  async setWebDomainForceSsl(domain: string, force: boolean): Promise<any> {
+    return this.request<any>(`/hosting/sites/${encodeURIComponent(domain)}/force-ssl`, {
+      method: 'PATCH',
+      body: JSON.stringify({ force }),
+    });
+  }
+
+  async listFtpAccounts(domain: string): Promise<any[]> {
+    return this.request<any[]>(`/hosting/sites/${encodeURIComponent(domain)}/ftp`);
+  }
+
+  async createFtpAccount(domain: string, payload: { ftpUser: string; password: string; path?: string }): Promise<any> {
+    return this.request<any>(`/hosting/sites/${encodeURIComponent(domain)}/ftp`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteFtpAccount(domain: string, ftpUser: string): Promise<any> {
+    return this.request<any>(
+      `/hosting/sites/${encodeURIComponent(domain)}/ftp/${encodeURIComponent(ftpUser)}`,
+      { method: 'DELETE' }
+    );
+  }
+
+  async listDatabases(): Promise<any[]> {
+    return this.request<any[]>('/hosting/databases');
+  }
+
+  async createDatabase(payload: { databaseName: string; dbUser: string; password: string; type?: 'MYSQL' }): Promise<any> {
+    return this.request<any>('/hosting/databases', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async changeDatabasePassword(databaseName: string, password: string): Promise<any> {
+    return this.request<any>(`/hosting/databases/${encodeURIComponent(databaseName)}/password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password }),
+    });
+  }
+
+  async deleteDatabase(databaseName: string): Promise<any> {
+    return this.request<any>(`/hosting/databases/${encodeURIComponent(databaseName)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Virtual Containers: Git Repository Analyzer
+  async analyzeGitRepo(
+    payload: { repoUrl: string; branch?: string },
+    organizationId: string
+  ): Promise<any> {
+    return this.request<any>('/apps/analyze-repo', {
+      method: 'POST',
+      headers: { 'x-tenant-id': organizationId },
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export const defaultApiClient = new ApiClient();

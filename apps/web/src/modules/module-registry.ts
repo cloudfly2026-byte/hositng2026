@@ -19,19 +19,19 @@ export const MODULE_CATEGORIES: Record<ModuleCategory, ModuleCategoryMeta> = {
     label: 'General',
     order: 1,
   },
+  NETWORK_DOMAINS: {
+    id: 'NETWORK_DOMAINS',
+    label: 'Dominios y Correo',
+    order: 2,
+  },
   WEB_HOSTING: {
     id: 'WEB_HOSTING',
-    label: 'Hosting Web',
-    order: 2,
+    label: 'Hosting PHP',
+    order: 3,
   },
   CLOUD_SERVICES: {
     id: 'CLOUD_SERVICES',
-    label: 'Servicios Cloud',
-    order: 3,
-  },
-  NETWORK_DOMAINS: {
-    id: 'NETWORK_DOMAINS',
-    label: 'Red y Dominios',
+    label: 'Contenedores Virtuales',
     order: 4,
   },
   ADMINISTRATION: {
@@ -88,26 +88,60 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     category: 'GENERAL',
   },
 
-  // 2. Hosting Web
+  // 2. Dominios (Compartido e independiente de los motores de ejecución)
+  {
+    id: 'dns',
+    title: 'Dominios',
+    path: '/domains',
+    icon: 'DnsRounded',
+    description: 'Gestión unificada de dominios raíz, subdominios, enrutamiento a servicios y zonas DNS.',
+    category: 'NETWORK_DOMAINS',
+    badge: 'ns1/ns2',
+    badgeColor: 'info',
+    requiredPermission: Permissions.DNS_READ,
+    requiredCapability: 'dns',
+    subItems: [
+      { id: 'domains-list', title: 'Mis Dominios y Subdominios', path: '/domains', requiredPermission: Permissions.DNS_READ },
+      { id: 'dns-zones', title: 'Zonas y Registros DNS', path: '/dns', requiredPermission: Permissions.DNS_READ },
+      { id: 'dns-records', title: 'Registros DNS', path: '/dns/records', requiredPermission: Permissions.DNS_MANAGE },
+    ],
+  },
+
+  // 3. Correo Electrónico (Independiente)
+  {
+    id: 'emails',
+    title: 'Correo Electrónico',
+    path: '/emails',
+    icon: 'AlternateEmailRounded',
+    description: 'Dominios de correo corporativo, buzones, cuotas, reenviadores y acceso a Velupi Mail.',
+    category: 'NETWORK_DOMAINS',
+    requiredPermission: Permissions.EMAILS_MANAGE,
+    requiredCapability: 'emails',
+    subItems: [
+      { id: 'email-accounts', title: 'Dominios y Cuentas de Correo', path: '/emails' },
+      { id: 'email-forwarders', title: 'Reenviadores', path: '/emails/forwarders' },
+      { id: 'email-webmail', title: 'Velupi Mail (Webmail)', path: '/emails/webmail' },
+    ],
+  },
+
+  // 4. Hosting PHP
   {
     id: 'hosting',
-    title: 'Hosting Web',
+    title: 'Hosting PHP',
     path: '/hosting',
     icon: 'LanguageRounded',
-    description: 'Administración de sitios web, WordPress, tiendas en línea y entornos PHP.',
+    description: 'Administración de sitios web PHP, opciones de dominio web, WordPress y tiendas en línea.',
     category: 'WEB_HOSTING',
     requiredPermission: Permissions.HOSTING_READ,
     requiredCapability: 'web_hosting',
     subItems: [
-      { id: 'hosting-sites', title: 'Sitios Activos', path: '/hosting', requiredPermission: Permissions.HOSTING_READ },
-      { id: 'hosting-emails', title: 'Cuentas de Correo', path: '/emails', requiredPermission: Permissions.EMAILS_MANAGE },
+      { id: 'hosting-sites', title: 'Sitios y Dominios Web', path: '/hosting', requiredPermission: Permissions.HOSTING_READ },
       { id: 'hosting-ftp', title: 'Cuentas FTP', path: '/hosting/ftp', requiredPermission: Permissions.FILES_MANAGE },
-      { id: 'hosting-new', title: 'Nuevo Sitio', path: '/hosting/new', requiredPermission: Permissions.HOSTING_MANAGE, requiredRoles: ['OWNER', 'ADMIN', 'DEVELOPER'] },
-      { id: 'hosting-php', title: 'Versiones PHP', path: '/hosting/php', requiredPermission: Permissions.HOSTING_MANAGE },
+      { id: 'hosting-php', title: 'Opciones PHP y Dominio', path: '/services/wordpress', requiredPermission: Permissions.HOSTING_MANAGE },
     ],
   },
 
-  // 3. File Manager
+  // 5. File Manager
   {
     id: 'files',
     title: 'File Manager',
@@ -120,13 +154,13 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     requiredRoles: ['OWNER', 'ADMIN', 'DEVELOPER'],
   },
 
-  // 4. Databases
+  // 6. Databases
   {
     id: 'databases',
     title: 'Databases',
     path: '/databases',
     icon: 'StorageRounded',
-    description: 'Gestión de bases de datos relacionales, credenciales, usuarios y administración SQL.',
+    description: 'Gestión de bases de datos MySQL, credenciales, usuarios y administración SQL.',
     category: 'WEB_HOSTING',
     requiredPermission: Permissions.DATABASES_MANAGE,
     requiredCapability: 'databases',
@@ -134,41 +168,6 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
       { id: 'db-list', title: 'Bases de Datos', path: '/databases' },
       { id: 'db-users', title: 'Usuarios DB', path: '/databases/users' },
       { id: 'db-admin', title: 'Consola SQL', path: '/databases/phpmyadmin' },
-    ],
-  },
-
-  // 5. Email Manager
-  {
-    id: 'emails',
-    title: 'Email Manager',
-    path: '/emails',
-    icon: 'AlternateEmailRounded',
-    description: 'Cuentas de correo corporativo bajo tu propio dominio, alias, cuotas y acceso webmail.',
-    category: 'WEB_HOSTING',
-    requiredPermission: Permissions.EMAILS_MANAGE,
-    requiredCapability: 'emails',
-    subItems: [
-      { id: 'email-accounts', title: 'Cuentas de Correo', path: '/emails' },
-      { id: 'email-forwarders', title: 'Reenviadores', path: '/emails/forwarders' },
-      { id: 'email-webmail', title: 'Webmail', path: '/emails/webmail' },
-    ],
-  },
-
-  // 6. DNS Manager
-  {
-    id: 'dns',
-    title: 'DNS Manager',
-    path: '/dns',
-    icon: 'DnsRounded',
-    description: 'Administración de zonas DNS, propagación de nombres y registros autoritativos.',
-    category: 'NETWORK_DOMAINS',
-    badge: 'ns1/ns2',
-    badgeColor: 'info',
-    requiredPermission: Permissions.DNS_READ,
-    requiredCapability: 'dns',
-    subItems: [
-      { id: 'dns-zones', title: 'Zonas DNS', path: '/dns', requiredPermission: Permissions.DNS_READ },
-      { id: 'dns-records', title: 'Registros DNS', path: '/dns/records', requiredPermission: Permissions.DNS_MANAGE },
     ],
   },
 
@@ -204,19 +203,19 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     ],
   },
 
-  // 9. Cloud Apps
+  // 9. Contenedores Virtuales (Virtual Containers)
   {
     id: 'apps',
-    title: 'Cloud Apps',
+    title: 'Contenedores Virtuales',
     path: '/services/apps',
     icon: 'AppsRounded',
-    description: 'Despliegue y ejecución de contenedores Docker, aplicaciones Node.js, Python, workers y staging.',
+    description: 'Despliegue inteligente desde repositorios Git en Contenedores Virtuales (Node.js, Python, Go, Java, workers y staging).',
     category: 'CLOUD_SERVICES',
     requiredPermission: Permissions.APPS_READ,
     requiredCapability: 'cloud_apps',
     subItems: [
-      { id: 'apps-list', title: 'Aplicaciones', path: '/services/apps', requiredPermission: Permissions.APPS_READ },
-      { id: 'apps-deploy', title: 'Despliegues', path: '/services/apps#deployments', requiredPermission: Permissions.APPS_DEPLOY },
+      { id: 'apps-list', title: 'Mis Contenedores', path: '/services/apps', requiredPermission: Permissions.APPS_READ },
+      { id: 'apps-deploy', title: 'Desplegar desde Git', path: '/services/apps#deployments', requiredPermission: Permissions.APPS_DEPLOY },
       { id: 'apps-logs', title: 'Logs en Vivo', path: '/services/apps#logs', requiredPermission: Permissions.APPS_READ },
     ],
   },
@@ -314,8 +313,11 @@ export function checkWhiteLabelIntegrity(registry: ModuleDefinition[]): {
 } {
   const forbiddenPatterns = [
     /hestia/i,
+    /docker/i,
     /dokploy/i,
     /traefik/i,
+    /radicale/i,
+    /bind9/i,
     /8083/,
     /v-[a-z-]+/,
     /\/usr\/local\/hestia/,

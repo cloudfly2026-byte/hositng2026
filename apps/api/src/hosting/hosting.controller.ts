@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -436,6 +437,117 @@ export class HostingController {
       ssoUrl: `https://mail.velupi.com/?_autologin=${encodeURIComponent(sessionToken)}`,
       expiresIn: 300,
     };
+  }
+
+  // --- Web Domain Options ---
+
+  @Post('sites/:domain/aliases')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN', 'DEVELOPER')
+  async addAlias(
+    @Param('domain') domain: string,
+    @Body() body: { alias: string },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.addWebDomainAlias(domain, body.alias, req.user);
+  }
+
+  @Patch('sites/:domain/docroot')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN', 'DEVELOPER')
+  async updateDocroot(
+    @Param('domain') domain: string,
+    @Body() body: { docroot: string },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.updateWebDomainDocroot(domain, body.docroot, req.user);
+  }
+
+  @Patch('sites/:domain/force-ssl')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN')
+  async setForceSsl(
+    @Param('domain') domain: string,
+    @Body() body: { force: boolean },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.setWebDomainForceSsl(domain, Boolean(body.force), req.user);
+  }
+
+  // --- FTP Accounts ---
+
+  @Get('sites/:domain/ftp')
+  async listFtpAccounts(@Param('domain') domain: string, @Req() req: any) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.listFtpAccounts(domain, req.user);
+  }
+
+  @Post('sites/:domain/ftp')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN', 'DEVELOPER')
+  async createFtpAccount(
+    @Param('domain') domain: string,
+    @Body() body: { ftpUser: string; password: string; path?: string },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.createFtpAccount(
+      { domain, ftpUser: body.ftpUser, password: body.password, path: body.path },
+      req.user
+    );
+  }
+
+  @Patch('sites/:domain/ftp/:ftpUser')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN', 'DEVELOPER')
+  async changeFtpPassword(
+    @Param('domain') domain: string,
+    @Param('ftpUser') ftpUser: string,
+    @Body() body: { password: string },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.changeFtpPassword(domain, ftpUser, body.password, req.user);
+  }
+
+  @Delete('sites/:domain/ftp/:ftpUser')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN', 'DEVELOPER')
+  async deleteFtpAccount(
+    @Param('domain') domain: string,
+    @Param('ftpUser') ftpUser: string,
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.deleteFtpAccount(domain, ftpUser, req.user);
+  }
+
+  // --- MySQL Databases Lifecycle ---
+
+  @Patch('databases/:databaseName/password')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN')
+  async changeDatabasePassword(
+    @Param('databaseName') databaseName: string,
+    @Body() body: { password: string },
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.changeDatabasePassword(databaseName, body.password, req.user);
+  }
+
+  @Delete('databases/:databaseName')
+  @UseGuards(HttpRolesGuard)
+  @Roles('OWNER', 'ADMIN')
+  async deleteDatabase(
+    @Param('databaseName') databaseName: string,
+    @Req() req: any
+  ) {
+    await this.ensureLinkedHestiaUser(req);
+    return await this.hostingService.deleteDatabase(databaseName, req.user);
   }
 }
 

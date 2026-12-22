@@ -20,7 +20,9 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import LanguageIcon from '@mui/icons-material/Language';
 import LayersIcon from '@mui/icons-material/Layers';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import AlternateEmailRoundedIcon from '@mui/icons-material/AlternateEmailRounded';
 import Link from 'next/link';
+import { useOptionalCapabilities } from '../modules/capabilities-context';
 
 interface DashboardSummary {
   organizationId: string;
@@ -58,6 +60,15 @@ interface DashboardSummary {
 }
 
 export default function DashboardPage() {
+  const optionalCaps = useOptionalCapabilities();
+  const capabilities = optionalCaps?.capabilities;
+  const contractedCaps = capabilities?.contractedCapabilities || [];
+  const isOperator = Boolean(capabilities?.isOperator);
+  const canUsePhpHosting = isOperator || !capabilities || contractedCaps.includes('web_hosting');
+  const canUseVirtualContainers = isOperator || !capabilities || contractedCaps.includes('cloud_apps');
+  const canUseDomains = isOperator || !capabilities || contractedCaps.includes('dns') || contractedCaps.includes('custom_domains');
+  const canUseEmails = isOperator || !capabilities || contractedCaps.includes('emails');
+
   const [activeOrgId, setActiveOrgId] = React.useState<string>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('velupi_active_org_id') || 'org-velupi-internal';
@@ -244,7 +255,7 @@ export default function DashboardPage() {
             Portal de autoservicio &bull; Organización activa: <strong>{activeOrgId}</strong>
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
           <Button
             size="small"
             variant="text"
@@ -254,26 +265,54 @@ export default function DashboardPage() {
           >
             Actualizar
           </Button>
-          <Button
-            component={Link}
-            href="/services/wordpress"
-            variant="contained"
-            color="primary"
-            startIcon={<WebIcon />}
-            sx={{ fontWeight: 700 }}
-          >
-            Site Tools: velupi.com
-          </Button>
-          <Button
-            component={Link}
-            href="/services/apps"
-            variant="outlined"
-            color="primary"
-            startIcon={<CodeIcon />}
-            sx={{ fontWeight: 700 }}
-          >
-            Cloud Apps (Contenedores)
-          </Button>
+          {canUseDomains && (
+            <Button
+              component={Link}
+              href="/domains"
+              variant="outlined"
+              color="primary"
+              startIcon={<DnsIcon />}
+              sx={{ fontWeight: 700, textTransform: 'none' }}
+            >
+              Dominios
+            </Button>
+          )}
+          {canUseEmails && (
+            <Button
+              component={Link}
+              href="/emails"
+              variant="outlined"
+              color="primary"
+              startIcon={<AlternateEmailRoundedIcon />}
+              sx={{ fontWeight: 700, textTransform: 'none' }}
+            >
+              Correo Electrónico
+            </Button>
+          )}
+          {canUsePhpHosting && (
+            <Button
+              component={Link}
+              href="/hosting"
+              variant="contained"
+              color="primary"
+              startIcon={<WebIcon />}
+              sx={{ fontWeight: 700, textTransform: 'none' }}
+            >
+              Hosting PHP
+            </Button>
+          )}
+          {canUseVirtualContainers && (
+            <Button
+              component={Link}
+              href="/services/apps"
+              variant={canUsePhpHosting ? 'outlined' : 'contained'}
+              color="primary"
+              startIcon={<CodeIcon />}
+              sx={{ fontWeight: 700, textTransform: 'none' }}
+            >
+              Contenedores Virtuales
+            </Button>
+          )}
         </Box>
       </Box>
 
@@ -307,14 +346,14 @@ export default function DashboardPage() {
         <Grid item xs={6} md={3}>
           <Paper sx={{ p: 2.5, backgroundColor: '#FFFFFF', borderRadius: 3, border: '1px solid #F2E8DC', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ color: '#667085', fontWeight: 700 }}>APPS CLOUD</Typography>
+              <Typography variant="caption" sx={{ color: '#667085', fontWeight: 700 }}>CONTENEDORES</Typography>
               <RocketLaunchIcon sx={{ color: '#FFB800', fontSize: '1.2rem' }} />
             </Box>
             <Typography variant="h4" sx={{ color: '#2D1B17', fontWeight: 800 }}>
               {counts.cloudApps}
             </Typography>
             <Typography variant="caption" sx={{ color: '#667085' }}>
-              Contenedores Docker activos
+              Contenedores Virtuales activos
             </Typography>
           </Paper>
         </Grid>
@@ -322,14 +361,14 @@ export default function DashboardPage() {
         <Grid item xs={6} md={3}>
           <Paper sx={{ p: 2.5, backgroundColor: '#FFFFFF', borderRadius: 3, border: '1px solid #F2E8DC', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ color: '#667085', fontWeight: 700 }}>ZONAS DNS</Typography>
+              <Typography variant="caption" sx={{ color: '#667085', fontWeight: 700 }}>DOMINIOS Y DNS</Typography>
               <DnsIcon sx={{ color: '#10B981', fontSize: '1.2rem' }} />
             </Box>
             <Typography variant="h4" sx={{ color: '#2D1B17', fontWeight: 800 }}>
               {counts.dnsZones}
             </Typography>
             <Typography variant="caption" sx={{ color: '#667085' }}>
-              BIND9 autoritativo sincronizado
+              DNS autoritativo sincronizado
             </Typography>
           </Paper>
         </Grid>
@@ -359,15 +398,24 @@ export default function DashboardPage() {
         {services.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography variant="body1" sx={{ color: '#667085', mb: 2 }}>
-              No hay servicios desplegados en esta organización.
+              No hay servicios desplegados en esta organización. Despliega tu primer servicio de acuerdo a tu plan activo:
             </Typography>
-            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center' }}>
-              <Button component={Link} href="/services/wordpress" variant="contained" color="primary" size="small" sx={{ fontWeight: 700 }}>
-                Crear Sitio Web
-              </Button>
-              <Button component={Link} href="/services/apps" variant="outlined" color="primary" size="small" sx={{ fontWeight: 700 }}>
-                Desplegar Cloud App
-              </Button>
+            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {canUsePhpHosting && (
+                <Button component={Link} href="/hosting" variant="contained" color="primary" size="small" sx={{ fontWeight: 700, textTransform: 'none' }}>
+                  Desplegar Sitio Hosting PHP
+                </Button>
+              )}
+              {canUseVirtualContainers && (
+                <Button component={Link} href="/services/apps" variant={canUsePhpHosting ? 'outlined' : 'contained'} color="primary" size="small" sx={{ fontWeight: 700, textTransform: 'none' }}>
+                  Desplegar en Contenedor Virtual (Git)
+                </Button>
+              )}
+              {!canUsePhpHosting && !canUseVirtualContainers && (
+                <Button component={Link} href="/cart" variant="contained" color="primary" size="small" sx={{ fontWeight: 700, textTransform: 'none' }}>
+                  Contratar Plan para Desplegar
+                </Button>
+              )}
             </Box>
           </Box>
         ) : (
@@ -390,7 +438,7 @@ export default function DashboardPage() {
                     {svc.name}
                   </Typography>
                   <Chip
-                    label={svc.type === 'WEBSITE' ? 'SITIO WEB' : 'CLOUD APP'}
+                    label={svc.type === 'WEBSITE' ? 'HOSTING PHP' : 'CONTENEDOR VIRTUAL'}
                     size="small"
                     sx={{ backgroundColor: 'rgba(255, 107, 0, 0.1)', color: '#FF6B00', fontWeight: 700, fontSize: '0.65rem' }}
                   />
@@ -406,12 +454,12 @@ export default function DashboardPage() {
                   />
                 </Box>
                 <Typography variant="caption" sx={{ color: '#667085' }}>
-                  Dominio: <code>{svc.domain || 'Dominio interno'}</code> &bull; Creado: {new Date(svc.createdAt).toLocaleDateString()}
+                  Dominio: <code>{svc.domain || 'Dominio asignado'}</code> &bull; Creado: {new Date(svc.createdAt).toLocaleDateString()}
                 </Typography>
               </Box>
               <Button
                 component={Link}
-                href={svc.type === 'WEBSITE' ? '/services/wordpress' : '/services/apps'}
+                href={svc.type === 'WEBSITE' ? '/hosting' : '/services/apps'}
                 size="small"
                 variant="outlined"
                 sx={{ textTransform: 'none', color: '#FF6B00', borderColor: 'rgba(255, 107, 0, 0.5)', fontWeight: 600 }}
@@ -423,7 +471,9 @@ export default function DashboardPage() {
         )}
       </Paper>
 
-      {/* Nodes Status Grid */}
+      {/* Nodes Status Grid — Only visible for Platform Operators */}
+      {isOperator && (
+      <>
       <Typography variant="h6" sx={{ color: '#2D1B17', fontWeight: 800, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
         <StorageIcon fontSize="small" sx={{ color: '#FF6B00' }} /> Nodos de Infraestructura Activos
       </Typography>
@@ -516,11 +566,13 @@ export default function DashboardPage() {
             <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid #F2E8DC' }}>
               <Typography variant="caption" sx={{ color: '#667085', fontWeight: 600 }}>Capacidad de memoria reservada:</Typography>
               <LinearProgress variant="determinate" value={25} sx={{ my: 1, borderRadius: 2, height: 6 }} />
-              <Typography variant="caption" sx={{ color: '#667085' }}>25% reservado — 12 GB RAM disponibles para nuevas aplicaciones</Typography>
+              <Typography variant="caption" sx={{ color: '#667085' }}>25% reservado — 12 GB RAM disponibles para nuevos contenedores virtuales</Typography>
             </Box>
           </Paper>
         </Grid>
       </Grid>
+      </>
+      )}
 
       {/* Commercial & Entitlements Overview */}
       <Typography variant="h6" sx={{ color: '#2D1B17', fontWeight: 800, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -600,11 +652,11 @@ export default function DashboardPage() {
             <AutoAwesomeIcon fontSize="medium" />
           </Box>
           <Box>
-            <Typography variant="h6" sx={{ color: '#fff', fontWeight: 700 }}>
+            <Typography variant="h6" sx={{ color: '#2D1B17', fontWeight: 700 }}>
               Hermes AI Assistant (DevOps Copilot)
             </Typography>
-            <Typography variant="body2" sx={{ color: '#9ca3af' }}>
-              Modo Solo Lectura auditado. Consulta métricas, diagnostica logs de Apache/Docker y revisa el estado de salud de tu stack.
+            <Typography variant="body2" sx={{ color: '#667085' }}>
+              Modo Solo Lectura auditado. Consulta métricas, diagnostica logs de tus servicios y revisa el estado de salud de tus Contenedores Virtuales.
             </Typography>
           </Box>
         </Box>

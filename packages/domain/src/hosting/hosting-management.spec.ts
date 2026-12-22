@@ -305,4 +305,93 @@ describe('HostingManagementService (White-Label Hosting Management)', () => {
       expect(serialized).not.toContain('/usr/local/hestia');
     });
   });
+
+  describe('Web Domain Options (Aliases, Redirects, Force SSL, Document Root)', () => {
+    it('adds and removes web domain aliases and configures force-HTTPS / custom document root', async () => {
+      await service.createWebSite({ domain: 'laravel-app.co' }, tenantAContext);
+
+      const aliasRes = await service.addWebDomainAlias('laravel-app.co', 'www.laravel-app.co', tenantAContext);
+      expect(aliasRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-add-web-domain-alias',
+        expect.arrayContaining(['laravel-app.co', 'www.laravel-app.co'])
+      );
+
+      const docrootRes = await service.updateWebDomainDocroot('laravel-app.co', '/public', tenantAContext);
+      expect(docrootRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-change-web-domain-docroot',
+        expect.arrayContaining(['laravel-app.co', '/public'])
+      );
+
+      const forceSslRes = await service.setWebDomainForceSsl('laravel-app.co', true, tenantAContext);
+      expect(forceSslRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-add-web-domain-ssl-force',
+        expect.arrayContaining(['laravel-app.co'])
+      );
+    });
+  });
+
+  describe('FTP Accounts Management', () => {
+    it('creates, lists, updates password and deletes FTP accounts scoped to a web domain', async () => {
+      await service.createWebSite({ domain: 'ftp-site.com' }, tenantAContext);
+
+      const created = await service.createFtpAccount(
+        { domain: 'ftp-site.com', ftpUser: 'deploy', password: 'FtpSecret123!', path: '/public_html/uploads' },
+        tenantAContext
+      );
+      expect(created.username).toContain('deploy');
+      expect(created.domain).toBe('ftp-site.com');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-add-web-domain-ftp',
+        expect.arrayContaining(['ftp-site.com', 'deploy', 'FtpSecret123!', '/public_html/uploads'])
+      );
+
+      const list = await service.listFtpAccounts('ftp-site.com', tenantAContext);
+      expect(list.length).toBeGreaterThanOrEqual(1);
+
+      const pwdRes = await service.changeFtpPassword('ftp-site.com', 'deploy', 'NewFtpPass456!', tenantAContext);
+      expect(pwdRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-change-web-domain-ftp-password',
+        expect.arrayContaining(['ftp-site.com', 'deploy', 'NewFtpPass456!'])
+      );
+
+      const delRes = await service.deleteFtpAccount('ftp-site.com', 'deploy', tenantAContext);
+      expect(delRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-delete-web-domain-ftp',
+        expect.arrayContaining(['ftp-site.com', 'deploy'])
+      );
+    });
+  });
+
+  describe('MySQL Databases Lifecycle (Password Change & Deletion)', () => {
+    it('changes database password and deletes database with tenant isolation', async () => {
+      const db = await service.createDatabase(
+        { databaseName: 'tienda', dbUser: 'tienda_usr', password: 'OldPassword1!', type: 'MYSQL' },
+        tenantAContext
+      );
+
+      const pwdRes = await service.changeDatabasePassword(db.databaseName, 'NewDbPass2026!', tenantAContext);
+      expect(pwdRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-change-database-password',
+        expect.arrayContaining([db.databaseName, 'NewDbPass2026!'])
+      );
+
+      // Cross-tenant delete blocked
+      await expect(service.deleteDatabase(db.databaseName, tenantBContext)).rejects.toThrow(
+        CrossTenantViolationError
+      );
+
+      const delRes = await service.deleteDatabase(db.databaseName, tenantAContext);
+      expect(delRes.status).toBe('SUCCESS');
+      expect(mockHestiaTransport.executeCommand).toHaveBeenCalledWith(
+        'v-delete-database',
+        expect.arrayContaining([db.databaseName])
+      );
+    });
+  });
 });

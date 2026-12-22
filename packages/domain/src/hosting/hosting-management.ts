@@ -91,6 +91,23 @@ export interface EmailAccountSummary {
   createdAt: Date;
 }
 
+export interface FtpAccountSummary {
+  username: string;
+  domain: string;
+  organizationId: string;
+  path: string;
+  host: string;
+  port: number;
+  createdAt: Date;
+}
+
+export interface CreateFtpAccountSpec {
+  domain: string;
+  ftpUser: string;
+  password: string;
+  path?: string;
+}
+
 export interface HostingQuotas {
   organizationId: string;
   sitesCount: number;
@@ -113,6 +130,7 @@ export class HostingManagementService {
   private websites: Map<string, WebSiteDetail> = new Map(); // domain -> WebSiteDetail
   private databases: Map<string, DatabaseDetail> = new Map(); // dbId -> DatabaseDetail
   private emailAccounts: Map<string, EmailAccountSummary> = new Map(); // email -> EmailAccountSummary
+  private ftpAccounts: Map<string, FtpAccountSummary> = new Map(); // `${domain}:${ftpUser}` -> FtpAccountSummary
 
   constructor(private readonly transport: HestiaTransport) {}
 
@@ -708,5 +726,254 @@ export class HostingManagementService {
         console.warn(`[HostingManagementService] Failed to unsuspend Hestia user ${hestiaUser}:`, err);
       }
     }
+  }
+
+  // --- Web Domain Options (Aliases, Redirects, Force SSL, Custom Document Root) ---
+
+  async addWebDomainAlias(
+    domain: string,
+    alias: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const cleanAlias = alias.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    await this.runIdempotent('v-add-web-domain-alias', [orgUser, cleanDomain, cleanAlias]);
+
+    return {
+      operationId: `op-alias-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: cleanAlias,
+      message: `Alias '${cleanAlias}' agregado a '${cleanDomain}'`,
+      executedAt: new Date(),
+    };
+  }
+
+  async updateWebDomainDocroot(
+    domain: string,
+    docroot: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    await this.transport.executeCommand('v-change-web-domain-docroot', [orgUser, cleanDomain, docroot.trim()]);
+
+    return {
+      operationId: `op-docroot-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: cleanDomain,
+      message: `Directorio raíz actualizado a '${docroot.trim()}' para '${cleanDomain}'`,
+      executedAt: new Date(),
+    };
+  }
+
+  async setWebDomainForceSsl(
+    domain: string,
+    force: boolean,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    const cmd = force ? 'v-add-web-domain-ssl-force' : 'v-delete-web-domain-ssl-force';
+    await this.transport.executeCommand(cmd, [orgUser, cleanDomain]);
+
+    return {
+      operationId: `op-forcessl-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: cleanDomain,
+      message: force
+        ? `Redirección automática HTTPS activada para '${cleanDomain}'`
+        : `Redirección automática HTTPS desactivada para '${cleanDomain}'`,
+      executedAt: new Date(),
+    };
+  }
+
+  // --- FTP Accounts Management ---
+
+  async createFtpAccount(
+    spec: CreateFtpAccountSpec,
+    context: AuthorizedContext
+  ): Promise<FtpAccountSummary> {
+    const cleanDomain = spec.domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    const cleanFtpUser = spec.ftpUser.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    const ftpPath = spec.path?.trim() || '/public_html';
+
+    await this.runIdempotent('v-add-web-domain-ftp', [
+      orgUser,
+      cleanDomain,
+      cleanFtpUser,
+      spec.password,
+      ftpPath,
+    ]);
+
+    const summary: FtpAccountSummary = {
+      username: `${orgUser}_${cleanFtpUser}`,
+      domain: cleanDomain,
+      organizationId: context.organizationId,
+      path: ftpPath,
+      host: `ftp.${cleanDomain}`,
+      port: 21,
+      createdAt: new Date(),
+    };
+
+    this.ftpAccounts.set(`${cleanDomain}:${cleanFtpUser}`, summary);
+    return summary;
+  }
+
+  async listFtpAccounts(domain: string, context: AuthorizedContext): Promise<FtpAccountSummary[]> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    return Array.from(this.ftpAccounts.values()).filter(
+      (f) => f.domain === cleanDomain && f.organizationId === context.organizationId
+    );
+  }
+
+  async changeFtpPassword(
+    domain: string,
+    ftpUser: string,
+    newPassword: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    const cleanFtpUser = ftpUser.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    await this.transport.executeCommand('v-change-web-domain-ftp-password', [
+      orgUser,
+      cleanDomain,
+      cleanFtpUser,
+      newPassword,
+    ]);
+
+    return {
+      operationId: `op-ftp-pwd-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: cleanFtpUser,
+      message: `Contraseña FTP actualizada para '${cleanFtpUser}'`,
+      executedAt: new Date(),
+    };
+  }
+
+  async deleteFtpAccount(
+    domain: string,
+    ftpUser: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const cleanDomain = domain.toLowerCase().trim();
+    const site = this.websites.get(cleanDomain);
+    if (!site) throw new WebSiteNotFoundError(cleanDomain);
+    if (site.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, site.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    const cleanFtpUser = ftpUser.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    await this.transport.executeCommand('v-delete-web-domain-ftp', [
+      orgUser,
+      cleanDomain,
+      cleanFtpUser,
+    ]);
+
+    this.ftpAccounts.delete(`${cleanDomain}:${cleanFtpUser}`);
+
+    return {
+      operationId: `op-ftp-del-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: cleanFtpUser,
+      message: `Cuenta FTP '${cleanFtpUser}' eliminada`,
+      executedAt: new Date(),
+    };
+  }
+
+  // --- MySQL Databases Lifecycle ---
+
+  async changeDatabasePassword(
+    databaseName: string,
+    newPassword: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const db = Array.from(this.databases.values()).find(
+      (d) => d.databaseName === databaseName
+    );
+    if (db && db.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, db.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    await this.transport.executeCommand('v-change-database-password', [
+      orgUser,
+      databaseName,
+      newPassword,
+    ]);
+
+    return {
+      operationId: `op-db-pwd-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: databaseName,
+      message: `Contraseña actualizada para la base de datos '${databaseName}'`,
+      executedAt: new Date(),
+    };
+  }
+
+  async deleteDatabase(
+    databaseName: string,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const db = Array.from(this.databases.values()).find(
+      (d) => d.databaseName === databaseName
+    );
+    if (db && db.organizationId !== context.organizationId) {
+      throw new CrossTenantViolationError(context.organizationId, db.organizationId);
+    }
+
+    const orgUser = this.sanitizeUser(context.organizationId, (context as any).linkedHestiaUser);
+    await this.transport.executeCommand('v-delete-database', [orgUser, databaseName]);
+
+    if (db) {
+      this.databases.delete(db.id);
+    }
+
+    return {
+      operationId: `op-db-del-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: databaseName,
+      message: `Base de datos '${databaseName}' eliminada`,
+      executedAt: new Date(),
+    };
   }
 }
