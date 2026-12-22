@@ -208,27 +208,33 @@ export default function CloudAppsPage() {
     }
   };
 
-  const handleCreateApp = () => {
+  const handleCreateApp = async () => {
     if (!newName.trim() || !newRepo.trim()) return;
 
     const chosenOpt = Array.isArray(repoAnalysis?.recommendedOptions)
       ? repoAnalysis.recommendedOptions.find((o: any) => o.tier === selectedOptionTier)
       : null;
 
+    const tempId = `app-${Date.now()}`;
+    const appName = newName.trim();
+    const repoUrl = newRepo.trim();
+    const branch = newBranch.trim() || 'main';
+    const port = repoAnalysis?.defaultPort || 3000;
+
     const newApp: UiApp = {
-      id: `app-${Date.now()}`,
-      name: newName.trim(),
+      id: tempId,
+      name: appName,
       runtime: newRuntime,
-      status: 'HEALTHY',
-      repoUrl: newRepo.trim(),
-      branch: newBranch.trim() || 'main',
+      status: 'BUILDING',
+      repoUrl,
+      branch,
       env: [
         { key: 'NODE_ENV', value: 'production' },
-        { key: 'PORT', value: String(repoAnalysis?.defaultPort || 3000) },
+        { key: 'PORT', value: String(port) },
       ],
       logs: [
-        `[${new Date().toLocaleTimeString()}] [init] Contenedor Virtual '${newName.trim()}' registrado en Velupi.`,
-        `[${new Date().toLocaleTimeString()}] [git] Repositorio ${newRepo.trim()} vinculado a la rama ${newBranch.trim() || 'main'}.`,
+        `[${new Date().toLocaleTimeString()}] [init] Creando Contenedor Virtual '${appName}' en tu espacio aislado...`,
+        `[${new Date().toLocaleTimeString()}] [git] Clonando ${repoUrl} (rama ${branch}) y levantando infraestructura...`,
         ...(chosenOpt
           ? [
             `[${new Date().toLocaleTimeString()}] [plan] Configuración elegida (${chosenOpt.label}): ${chosenOpt.containers} Cont., ${chosenOpt.cpuMilli}m vCPU, ${chosenOpt.memoryMb} MB RAM, ${Math.round(chosenOpt.diskMb / 1024)} GB Disco.`,
@@ -238,12 +244,87 @@ export default function CloudAppsPage() {
     };
 
     setApps((prev) => [...prev, newApp]);
-    setSelectedAppId(newApp.id);
+    setSelectedAppId(tempId);
     setOpenCreateModal(false);
     setNewName('');
     setNewRepo('');
-    setActionNotice(`Aplicación '${newApp.name}' creada exitosamente.`);
-    setTimeout(() => setActionNotice(null), 4000);
+    setActionNotice(`Clonando repositorio y desplegando '${appName}' en tu espacio...`);
+
+    const orgId =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('velupi_active_org_id') || 'org-velupi-internal'
+        : 'org-velupi-internal';
+
+    try {
+      const created = await defaultApiClient.createCloudApp(
+        {
+          name: appName,
+          runtimeTemplateId: newRuntime,
+          source: { type: 'GIT', repoUrl, branch },
+          resources: {
+            cpuMilli: chosenOpt?.cpuMilli || repoAnalysis?.recommendedCpuMilli || 1000,
+            memoryMb: chosenOpt?.memoryMb || repoAnalysis?.recommendedMemoryMb || 1024,
+            diskMb: chosenOpt?.diskMb || repoAnalysis?.recommendedDiskMb || 5120,
+          },
+          ports: [port],
+          env: [
+            { key: 'NODE_ENV', value: 'production' },
+            { key: 'PORT', value: String(port) },
+          ],
+        },
+        orgId
+      );
+
+      const realId = created?.id || tempId;
+      const receipt = await defaultApiClient.deployCloudApp(realId, orgId);
+      let serverLogs: string[] = [];
+      try {
+        const logPage = await defaultApiClient.getCloudAppLogs(realId, orgId);
+        if (Array.isArray(logPage?.lines)) serverLogs = logPage.lines;
+      } catch {}
+
+      const finalStatus = receipt?.status === 'FAILED' ? 'FAILED' : 'HEALTHY';
+      setApps((prev) =>
+        prev.map((a) =>
+          a.id === tempId
+            ? {
+                ...a,
+                id: realId,
+                status: finalStatus,
+                logs: [
+                  ...a.logs,
+                  ...serverLogs,
+                  `[${new Date().toLocaleTimeString()}] [${finalStatus === 'HEALTHY' ? 'ready' : 'error'}] ${receipt?.message || 'Operación finalizada.'}`,
+                ],
+              }
+            : a
+        )
+      );
+      setSelectedAppId(realId);
+      setActionNotice(
+        finalStatus === 'HEALTHY'
+          ? `¡'${appName}' clonado y desplegado exitosamente!`
+          : `Error al desplegar '${appName}'. Revisa la consola de logs.`
+      );
+    } catch (err: any) {
+      setApps((prev) =>
+        prev.map((a) =>
+          a.id === tempId
+            ? {
+                ...a,
+                status: 'FAILED',
+                logs: [
+                  ...a.logs,
+                  `[${new Date().toLocaleTimeString()}] [error] ${err?.message || 'Error al conectar con el servidor de despliegue.'}`,
+                ],
+              }
+            : a
+        )
+      );
+      setActionNotice(`Error al desplegar '${appName}': ${err?.message || 'revisa los logs'}`);
+    } finally {
+      setTimeout(() => setActionNotice(null), 6000);
+    }
   };
 
   const handleBindDomain = () => {

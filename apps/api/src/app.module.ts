@@ -45,8 +45,6 @@ import {
 } from '@cloudfly/domain';
 import {
   HestiaDnsAdapter,
-  DokployAdapter,
-  DokployApiClient,
   HestiaHttpsTransport,
   VirtualContainerDeploymentAdapter,
 } from '@cloudfly/deployment-adapters';
