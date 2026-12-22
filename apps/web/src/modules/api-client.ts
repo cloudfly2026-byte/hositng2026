@@ -716,12 +716,6 @@ export class ApiClient {
     });
   }
 
-  async getCloudAppLogs(appId: string, organizationId: string): Promise<{ lines: string[] }> {
-    return this.request<{ lines: string[] }>(`/apps/${encodeURIComponent(appId)}/logs`, {
-      headers: { 'x-tenant-id': organizationId },
-    });
-  }
-
   // OpenRouter IA Settings (OWNER)
   async getOpenRouterSettings(): Promise<{ configured: boolean; maskedKey: string | null; model: string }> {
     return this.request<any>('/ai/openrouter');
