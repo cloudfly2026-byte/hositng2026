@@ -102,8 +102,8 @@ describe('Modular Navigation & White-Label Components', () => {
     expect(screen.getByText('Contenido Exitoso')).toBeDefined();
   });
 
-  it('verifies all 14 modules have valid routes and titles', () => {
-    expect(MODULE_REGISTRY.length).toBe(14);
+  it('verifies all 15 modules have valid routes and titles', () => {
+    expect(MODULE_REGISTRY.length).toBe(15);
     for (const mod of MODULE_REGISTRY) {
       expect(mod.id).toBeTruthy();
       expect(mod.title).toBeTruthy();
