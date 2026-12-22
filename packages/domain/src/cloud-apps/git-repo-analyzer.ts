@@ -27,6 +27,16 @@ export interface PlanQuotaContext {
   hasVirtualContainers: boolean;
 }
 
+export interface DeploymentOptionPreset {
+  tier: 'ECONOMY' | 'RECOMMENDED' | 'HIGH_PERFORMANCE';
+  label: string;
+  containers: number;
+  cpuMilli: number;
+  memoryMb: number;
+  diskMb: number;
+  description: string;
+}
+
 export interface DeploymentRecommendation {
   repoUrl: string;
   branch: string;
@@ -42,6 +52,7 @@ export interface DeploymentRecommendation {
   recommendedDiskMb: number;
   recommendedContainers: number;
   recommendationSummary: string;
+  recommendedOptions?: DeploymentOptionPreset[];
   planCompatibility: {
     compatible: boolean;
     reason?: string;
@@ -379,6 +390,35 @@ Responde EXCLUSIVAMENTE un JSON válido con:
       recommendedDiskMb,
       recommendedContainers,
       recommendationSummary,
+      recommendedOptions: [
+        {
+          tier: 'ECONOMY',
+          label: 'Económica (Inicio / Dev)',
+          containers: recommendedContainers,
+          cpuMilli: Math.max(500, Math.round(recommendedCpuMilli / 2)),
+          memoryMb: Math.max(512, Math.round(recommendedMemoryMb / 2)),
+          diskMb: Math.max(2048, Math.round(recommendedDiskMb / 2)),
+          description: 'Ideal para pruebas o tráfico inicial con menor consumo.',
+        },
+        {
+          tier: 'RECOMMENDED',
+          label: 'Recomendada (Producción)',
+          containers: recommendedContainers,
+          cpuMilli: recommendedCpuMilli,
+          memoryMb: recommendedMemoryMb,
+          diskMb: recommendedDiskMb,
+          description: 'Balance óptimo para operar en producción sin cuellos de botella.',
+        },
+        {
+          tier: 'HIGH_PERFORMANCE',
+          label: 'Alto Rendimiento (Escala)',
+          containers: recommendedContainers,
+          cpuMilli: recommendedCpuMilli * 2,
+          memoryMb: recommendedMemoryMb * 2,
+          diskMb: recommendedDiskMb * 2,
+          description: 'Capacidad ampliada para alta concurrencia y picos de carga.',
+        },
+      ],
       planCompatibility: compatible
         ? { compatible: true }
         : {

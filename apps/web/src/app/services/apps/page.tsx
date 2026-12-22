@@ -497,6 +497,31 @@ export default function CloudAppsPage() {
                   <Chip size="small" label={`${Math.round(repoAnalysis.recommendedDiskMb / 1024)} GB Disco`} sx={{ fontWeight: 700 }} />
                 )}
               </Box>
+              {Array.isArray(repoAnalysis.recommendedOptions) && repoAnalysis.recommendedOptions.length > 0 && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                    Opciones de configuración disponibles:
+                  </Typography>
+                  {repoAnalysis.recommendedOptions.map((opt: any) => (
+                    <Box
+                      key={opt.tier}
+                      sx={{
+                        p: 1,
+                        borderRadius: 1.5,
+                        backgroundColor: 'rgba(255,255,255,0.75)',
+                        border: opt.tier === 'RECOMMENDED' ? '1px solid #FF6B00' : '1px solid #E5E7EB',
+                      }}
+                    >
+                      <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#2D1B17' }}>
+                        {opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: '#667085' }}>
+                        {opt.description}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              )}
               {Array.isArray(repoAnalysis.requiredServices) && repoAnalysis.requiredServices.length > 0 && (
                 <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
                   Servicios requeridos: {repoAnalysis.requiredServices.join(', ')}
