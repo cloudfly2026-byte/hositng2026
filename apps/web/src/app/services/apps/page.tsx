@@ -285,7 +285,32 @@ export default function CloudAppsPage() {
       );
 
       const realId = created?.id || tempId;
-      const receipt = await defaultApiClient.deployCloudApp(realId, orgId);
+      setApps((prev) =>
+        prev.map((a) => (a.id === tempId ? { ...a, id: realId } : a))
+      );
+      setSelectedAppId(realId);
+
+      // Live log polling every 2s while deploy is running
+      const pollTimer = setInterval(async () => {
+        try {
+          const logPage = await defaultApiClient.getCloudAppLogs(realId, orgId);
+          if (Array.isArray(logPage?.lines) && logPage.lines.length > 0) {
+            setApps((prev) =>
+              prev.map((a) =>
+                a.id === realId ? { ...a, logs: logPage.lines } : a
+              )
+            );
+          }
+        } catch {}
+      }, 2000);
+
+      let receipt: any;
+      try {
+        receipt = await defaultApiClient.deployCloudApp(realId, orgId);
+      } finally {
+        clearInterval(pollTimer);
+      }
+
       let serverLogs: string[] = [];
       try {
         const logPage = await defaultApiClient.getCloudAppLogs(realId, orgId);
@@ -295,14 +320,13 @@ export default function CloudAppsPage() {
       const finalStatus = receipt?.status === 'FAILED' ? 'FAILED' : 'HEALTHY';
       setApps((prev) =>
         prev.map((a) =>
-          a.id === tempId
+          a.id === realId || a.id === tempId
             ? {
                 ...a,
                 id: realId,
                 status: finalStatus,
                 logs: [
-                  ...a.logs,
-                  ...serverLogs,
+                  ...(serverLogs.length > 0 ? serverLogs : a.logs),
                   `[${new Date().toLocaleTimeString()}] [${finalStatus === 'HEALTHY' ? 'ready' : 'error'}] ${receipt?.message || 'Operación finalizada.'}`,
                 ],
               }

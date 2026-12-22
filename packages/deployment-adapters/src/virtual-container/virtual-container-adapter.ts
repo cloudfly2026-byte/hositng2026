@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
   DeploymentProvider,
@@ -39,6 +39,31 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
     const existing = this.appLogs.get(serviceId) || [];
     existing.push(`[${new Date().toISOString()}] ${line}`);
     this.appLogs.set(serviceId, existing.slice(-200));
+  }
+
+  private runStreamingCommand(
+    serviceId: string,
+    cmd: string,
+    args: string[],
+    cwd: string
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(cmd, args, { cwd });
+      const onChunk = (chunk: Buffer) => {
+        const lines = chunk.toString('utf-8').split(/\r?\n/);
+        for (const l of lines) {
+          const trimmed = l.trim();
+          if (trimmed) this.appendLog(serviceId, trimmed);
+        }
+      };
+      child.stdout.on('data', onChunk);
+      child.stderr.on('data', onChunk);
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(`Command '${cmd} ${args.join(' ')}' exited with code ${code}`));
+      });
+    });
   }
 
   async capabilities(): Promise<DeploymentCapabilities> {
@@ -123,13 +148,12 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
         }
 
         this.appendLog(spec.serviceId, `[infra] Levantando stack multi-contenedor (${projectName})...`);
-        const { stdout, stderr } = await execFileAsync(
+        await this.runStreamingCommand(
+          spec.serviceId,
           'docker',
           ['compose', '-p', projectName, '-f', velupiComposePath, 'up', '-d', '--build'],
-          { cwd: workDir, timeout: 300000 }
+          workDir
         );
-        if (stdout) this.appendLog(spec.serviceId, stdout.trim().slice(-500));
-        if (stderr) this.appendLog(spec.serviceId, stderr.trim().slice(-500));
         this.appStates.set(spec.serviceId, 'HEALTHY');
       } else if (hasDockerfile) {
         const imageTag = `${projectName}:latest`;
