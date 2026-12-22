@@ -109,10 +109,22 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
       } catch {}
 
       if (hasCompose) {
+        const rawCompose = await fs.readFile(composePath, 'utf-8');
+        const entries = await fs.readdir(workDir);
+        const sanitizedCompose = this.sanitizeComposeContent(rawCompose, entries);
+        const velupiComposePath = path.join(workDir, 'docker-compose.velupi.yml');
+        await fs.writeFile(velupiComposePath, sanitizedCompose, 'utf-8');
+        if (sanitizedCompose !== rawCompose) {
+          this.appendLog(
+            spec.serviceId,
+            `[security] Rutas absolutas detectadas en compose y reubicadas automáticamente dentro del espacio del cliente.`
+          );
+        }
+
         this.appendLog(spec.serviceId, `[infra] Levantando stack multi-contenedor (${projectName})...`);
         const { stdout, stderr } = await execFileAsync(
           'docker',
-          ['compose', '-p', projectName, '-f', composePath, 'up', '-d', '--build'],
+          ['compose', '-p', projectName, '-f', velupiComposePath, 'up', '-d', '--build'],
           { cwd: workDir, timeout: 300000 }
         );
         if (stdout) this.appendLog(spec.serviceId, stdout.trim().slice(-500));
@@ -176,6 +188,50 @@ export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
         executedAt: new Date(),
       };
     }
+  }
+
+  /**
+   * Rewrites hardcoded absolute host paths in compose `context:` and `volumes:`
+   * so every build context and bind mount stays safely inside the tenant's workspace.
+   */
+  sanitizeComposeContent(composeContent: string, rootEntries: string[]): string {
+    const entrySet = new Set(rootEntries);
+    const resolveHostPath = (absPath: string): string => {
+      const clean = absPath.replace(/^["']|["']$/g, '').trim();
+      if (!clean.startsWith('/')) return absPath;
+      const parts = clean.split('/').filter(Boolean);
+      const last = parts[parts.length - 1] || 'data';
+      if (entrySet.has(last)) {
+        return `./${last}`;
+      }
+      // Check if last two segments match a nested folder
+      if (parts.length >= 2 && entrySet.has(parts[parts.length - 2])) {
+        return `./${parts[parts.length - 2]}/${last}`;
+      }
+      return `./volumes/${last}`;
+    };
+
+    return composeContent
+      .split(/\r?\n/)
+      .map((line) => {
+        // 1. Rewrite `context: /abs/path`
+        const ctxMatch = line.match(/^(\s*context:\s*)(["']?\/[^\s"']+["']?)(\s*)$/);
+        if (ctxMatch) {
+          return `${ctxMatch[1]}${resolveHostPath(ctxMatch[2])}${ctxMatch[3]}`;
+        }
+        // 2. Rewrite `- /abs/host/path:/container/path` in volumes
+        const volMatch = line.match(/^(\s*-\s*)(["']?\/[^:\s"']+)(:.*)$/);
+        if (volMatch) {
+          const hostPart = volMatch[2];
+          // Block mounting host docker socket from tenant compose
+          if (hostPart.includes('docker.sock')) {
+            return `${volMatch[1]}./volumes/blocked-sock${volMatch[3]}`;
+          }
+          return `${volMatch[1]}${resolveHostPath(hostPart)}${volMatch[3]}`;
+        }
+        return line;
+      })
+      .join('\n');
   }
 
   async stop(serviceId: string, _context: AuthorizedContext): Promise<OperationReceipt> {

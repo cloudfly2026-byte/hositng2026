@@ -50,7 +50,7 @@ export class CloudAppsService {
   private domains: Map<string, BoundDomainResult> = new Map(); // serviceId -> domain
   private providerResourceIds: Map<string, string> = new Map(); // serviceId -> dokployAppId
 
-  constructor(private readonly deploymentProvider: DeploymentProvider) {}
+  constructor(private readonly deploymentProvider: DeploymentProvider) { }
 
   async createApp(input: CreateAppInput, context: AuthorizedContext): Promise<Service> {
     if (input.organizationId !== context.organizationId) {
