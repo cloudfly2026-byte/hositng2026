@@ -132,10 +132,11 @@ jobs:
           password: ${{ secrets.VPS_PASSWORD || 'Elian20200916' }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
           script: |
+            set -e
             cd /opt/velupi
             OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-            export API_IMAGE="ghcr.io/${OWNER}/velupi-api:latest"
-            export WEB_IMAGE="ghcr.io/${OWNER}/velupi-web:latest"
+            export API_IMAGE="ghcr.io/${OWNER}/velupi-api:${{ github.sha }}"
+            export WEB_IMAGE="ghcr.io/${OWNER}/velupi-web:${{ github.sha }}"
 
             # Update Wompi configuration to Sandbox
             sed -i 's/^WOMPI_PUBLIC_KEY=.*/WOMPI_PUBLIC_KEY=pub_test_fGQ5uisyUhqe79cakGHXNKbdsr4K4EVI/' /opt/velupi/.env.production
