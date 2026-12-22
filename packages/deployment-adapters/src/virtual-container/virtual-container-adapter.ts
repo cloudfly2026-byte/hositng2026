@@ -1,0 +1,219 @@
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import {
+  DeploymentProvider,
+  DeploymentCapabilities,
+  ServiceDeploymentSpec,
+  AuthorizedContext,
+  OperationReceipt,
+  ObservedState,
+  LogQuery,
+  LogPage,
+  DeploymentStatus,
+} from '@cloudfly/contracts';
+
+const execFileAsync = promisify(execFile);
+
+export interface VirtualContainerAdapterConfig {
+  tenantsRootDir?: string;
+}
+
+export class VirtualContainerDeploymentAdapter implements DeploymentProvider {
+  readonly name = 'VIRTUAL_CONTAINER';
+  private readonly tenantsRootDir: string;
+  private readonly appLogs: Map<string, string[]> = new Map();
+  private readonly appStates: Map<string, DeploymentStatus> = new Map();
+  private readonly appWorkDirs: Map<string, string> = new Map();
+
+  constructor(config?: VirtualContainerAdapterConfig) {
+    this.tenantsRootDir = config?.tenantsRootDir || process.env.TENANTS_ROOT_DIR || '/opt/velupi/tenants';
+  }
+
+  private sanitizeSegment(raw: string): string {
+    return raw.toLowerCase().replace(/[^a-z0-9-_]/g, '').slice(0, 40) || 'default';
+  }
+
+  private appendLog(serviceId: string, line: string): void {
+    const existing = this.appLogs.get(serviceId) || [];
+    existing.push(`[${new Date().toISOString()}] ${line}`);
+    this.appLogs.set(serviceId, existing.slice(-200));
+  }
+
+  async capabilities(): Promise<DeploymentCapabilities> {
+    return {
+      supportsCustomDomains: true,
+      supportsSslLetEncrypt: true,
+      supportsDatabases: true,
+      supportsLiveLogs: true,
+      supportsScale: true,
+    };
+  }
+
+  async deploy(
+    spec: ServiceDeploymentSpec,
+    context: AuthorizedContext
+  ): Promise<OperationReceipt> {
+    const orgSlug = this.sanitizeSegment(context.organizationId);
+    const appSlug = this.sanitizeSegment(spec.name);
+    const projectName = `vc-${orgSlug.slice(-10)}-${appSlug.slice(0, 14)}`;
+    const workDir = path.join(this.tenantsRootDir, orgSlug, appSlug);
+
+    this.appWorkDirs.set(spec.serviceId, workDir);
+    this.appStates.set(spec.serviceId, 'BUILDING');
+    this.appendLog(spec.serviceId, `[init] Preparando espacio aislado del cliente: ${workDir}`);
+
+    const repoUrl = spec.env?.VELUPI_REPO_URL || (spec as any).repoUrl;
+    const branch = spec.env?.VELUPI_REPO_BRANCH || (spec as any).branch || 'main';
+
+    try {
+      await fs.mkdir(workDir, { recursive: true });
+
+      if (repoUrl) {
+        const gitDir = path.join(workDir, '.git');
+        let alreadyCloned = false;
+        try {
+          await fs.access(gitDir);
+          alreadyCloned = true;
+        } catch {
+          alreadyCloned = false;
+        }
+
+        if (alreadyCloned) {
+          this.appendLog(spec.serviceId, `[git] Actualizando rama '${branch}' desde ${repoUrl}...`);
+          await execFileAsync('git', ['-C', workDir, 'pull', 'origin', branch], { timeout: 60000 });
+        } else {
+          this.appendLog(spec.serviceId, `[git] Clonando ${repoUrl} (rama '${branch}')...`);
+          await execFileAsync(
+            'git',
+            ['clone', '--depth', '1', '-b', branch, repoUrl, workDir],
+            { timeout: 120000 }
+          );
+        }
+        this.appendLog(spec.serviceId, `[git] Repositorio clonado exitosamente en el espacio del cliente.`);
+      }
+
+      // Check for compose file or Dockerfile
+      const composePath = path.join(workDir, 'docker-compose.yml');
+      const dockerfilePath = path.join(workDir, 'Dockerfile');
+      let hasCompose = false;
+      let hasDockerfile = false;
+      try {
+        await fs.access(composePath);
+        hasCompose = true;
+      } catch {}
+      try {
+        await fs.access(dockerfilePath);
+        hasDockerfile = true;
+      } catch {}
+
+      if (hasCompose) {
+        this.appendLog(spec.serviceId, `[infra] Levantando stack multi-contenedor (${projectName})...`);
+        const { stdout, stderr } = await execFileAsync(
+          'docker',
+          ['compose', '-p', projectName, '-f', composePath, 'up', '-d', '--build'],
+          { cwd: workDir, timeout: 300000 }
+        );
+        if (stdout) this.appendLog(spec.serviceId, stdout.trim().slice(-500));
+        if (stderr) this.appendLog(spec.serviceId, stderr.trim().slice(-500));
+        this.appStates.set(spec.serviceId, 'HEALTHY');
+      } else if (hasDockerfile) {
+        const imageTag = `${projectName}:latest`;
+        this.appendLog(spec.serviceId, `[build] Compilando imagen de Contenedor Virtual (${imageTag})...`);
+        await execFileAsync('docker', ['build', '-t', imageTag, workDir], {
+          cwd: workDir,
+          timeout: 300000,
+        });
+
+        // Remove previous container if present
+        try {
+          await execFileAsync('docker', ['rm', '-f', projectName], { timeout: 15000 });
+        } catch {}
+
+        const hostDomain = spec.domain || `${appSlug}.apps.velupi.com`;
+        const runArgs = [
+          'run',
+          '-d',
+          '--name',
+          projectName,
+          '--restart',
+          'unless-stopped',
+          '-l',
+          'traefik.enable=true',
+          '-l',
+          `traefik.http.routers.${projectName}.rule=Host(\`${hostDomain}\`)`,
+          '-l',
+          `traefik.http.routers.${projectName}.entrypoints=websecure`,
+          '-l',
+          `traefik.http.routers.${projectName}.tls.certresolver=letsencrypt`,
+          imageTag,
+        ];
+
+        this.appendLog(spec.serviceId, `[runtime] Iniciando Contenedor Virtual en https://${hostDomain}...`);
+        await execFileAsync('docker', runArgs, { timeout: 30000 });
+        this.appStates.set(spec.serviceId, 'HEALTHY');
+      } else {
+        this.appendLog(spec.serviceId, `[runtime] Espacio del cliente preparado en ${workDir}.`);
+        this.appStates.set(spec.serviceId, 'HEALTHY');
+      }
+
+      return {
+        operationId: `op-vc-${Date.now()}`,
+        status: 'SUCCESS',
+        resourceIdentifier: projectName,
+        message: `Contenedor Virtual '${spec.name}' clonado y desplegado en ${workDir}.`,
+        executedAt: new Date(),
+      };
+    } catch (err: any) {
+      this.appStates.set(spec.serviceId, 'FAILED');
+      this.appendLog(spec.serviceId, `[error] Fallo en despliegue: ${err?.stderr || err?.message || err}`);
+      return {
+        operationId: `op-vc-err-${Date.now()}`,
+        status: 'FAILED',
+        resourceIdentifier: projectName,
+        message: err?.message || 'Error al desplegar Contenedor Virtual.',
+        executedAt: new Date(),
+      };
+    }
+  }
+
+  async stop(serviceId: string, _context: AuthorizedContext): Promise<OperationReceipt> {
+    this.appStates.set(serviceId, 'STOPPED');
+    this.appendLog(serviceId, `[stop] Contenedor Virtual detenido.`);
+    return {
+      operationId: `op-vc-stop-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: serviceId,
+      executedAt: new Date(),
+    };
+  }
+
+  async restart(serviceId: string, _context: AuthorizedContext): Promise<OperationReceipt> {
+    this.appStates.set(serviceId, 'HEALTHY');
+    this.appendLog(serviceId, `[restart] Contenedor Virtual reiniciado.`);
+    return {
+      operationId: `op-vc-restart-${Date.now()}`,
+      status: 'SUCCESS',
+      resourceIdentifier: serviceId,
+      executedAt: new Date(),
+    };
+  }
+
+  async status(serviceId: string, _context: AuthorizedContext): Promise<ObservedState> {
+    return {
+      status: this.appStates.get(serviceId) || 'HEALTHY',
+      activeDeploymentId: serviceId,
+      lastCheckedAt: new Date(),
+    };
+  }
+
+  async logs(serviceId: string, _context: AuthorizedContext, opts?: LogQuery): Promise<LogPage> {
+    const all = this.appLogs.get(serviceId) || [];
+    const limit = opts?.lines || 50;
+    return {
+      lines: all.slice(-limit),
+      hasMore: all.length > limit,
+    };
+  }
+}

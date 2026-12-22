@@ -117,6 +117,12 @@ export class CloudAppsService {
         if (e.value) envRecord[e.key] = e.value;
       }
     }
+    if (service.desiredState.source?.repoUrl) {
+      envRecord.VELUPI_REPO_URL = service.desiredState.source.repoUrl;
+    }
+    if (service.desiredState.source?.branch) {
+      envRecord.VELUPI_REPO_BRANCH = service.desiredState.source.branch;
+    }
 
     const receipt = await this.deploymentProvider.deploy(
       {

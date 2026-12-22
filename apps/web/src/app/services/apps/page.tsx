@@ -14,6 +14,8 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
+import LinearProgress from '@mui/material/LinearProgress';
 import TerminalIcon from '@mui/icons-material/Terminal';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -108,10 +110,10 @@ export default function CloudAppsPage() {
       prev.map((a) =>
         a.id === currentApp.id
           ? {
-              ...a,
-              status: 'BUILDING',
-              logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [deploy] Nuevo despliegue disparado por el usuario.`],
-            }
+            ...a,
+            status: 'BUILDING',
+            logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [deploy] Nuevo despliegue disparado por el usuario.`],
+          }
           : a
       )
     );
@@ -121,10 +123,10 @@ export default function CloudAppsPage() {
         prev.map((a) =>
           a.id === currentApp.id
             ? {
-                ...a,
-                status: 'HEALTHY',
-                logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [runtime] Contenedor saludable y enrutado con TLS.`],
-              }
+              ...a,
+              status: 'HEALTHY',
+              logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [runtime] Contenedor saludable y enrutado con TLS.`],
+            }
             : a
         )
       );
@@ -144,10 +146,10 @@ export default function CloudAppsPage() {
       prev.map((a) =>
         a.id === currentApp.id
           ? {
-              ...a,
-              status: 'HEALTHY',
-              logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [restart] Contenedor reiniciado exitosamente.`],
-            }
+            ...a,
+            status: 'HEALTHY',
+            logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [restart] Contenedor reiniciado exitosamente.`],
+          }
           : a
       )
     );
@@ -166,10 +168,10 @@ export default function CloudAppsPage() {
       prev.map((a) =>
         a.id === currentApp.id
           ? {
-              ...a,
-              status: 'STOPPED',
-              logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [stop] Contenedor detenido por el usuario.`],
-            }
+            ...a,
+            status: 'STOPPED',
+            logs: [...a.logs, `[${new Date().toLocaleTimeString()}] [stop] Contenedor detenido por el usuario.`],
+          }
           : a
       )
     );
@@ -229,8 +231,8 @@ export default function CloudAppsPage() {
         `[${new Date().toLocaleTimeString()}] [git] Repositorio ${newRepo.trim()} vinculado a la rama ${newBranch.trim() || 'main'}.`,
         ...(chosenOpt
           ? [
-              `[${new Date().toLocaleTimeString()}] [plan] Configuración elegida (${chosenOpt.label}): ${chosenOpt.containers} Cont., ${chosenOpt.cpuMilli}m vCPU, ${chosenOpt.memoryMb} MB RAM, ${Math.round(chosenOpt.diskMb / 1024)} GB Disco.`,
-            ]
+            `[${new Date().toLocaleTimeString()}] [plan] Configuración elegida (${chosenOpt.label}): ${chosenOpt.containers} Cont., ${chosenOpt.cpuMilli}m vCPU, ${chosenOpt.memoryMb} MB RAM, ${Math.round(chosenOpt.diskMb / 1024)} GB Disco.`,
+          ]
           : []),
       ],
     };
@@ -250,13 +252,13 @@ export default function CloudAppsPage() {
       prev.map((a) =>
         a.id === currentApp.id
           ? {
-              ...a,
-              domain: newDomain.trim().toLowerCase(),
-              logs: [
-                ...a.logs,
-                `[gateway] Dominio ${newDomain.trim().toLowerCase()} vinculado con certificado SSL automático.`,
-              ],
-            }
+            ...a,
+            domain: newDomain.trim().toLowerCase(),
+            logs: [
+              ...a.logs,
+              `[gateway] Dominio ${newDomain.trim().toLowerCase()} vinculado con certificado SSL automático.`,
+            ],
+          }
           : a
       )
     );
@@ -341,6 +343,18 @@ export default function CloudAppsPage() {
         <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }}>
           {actionNotice}
         </Alert>
+      )}
+
+      {currentApp.status === 'BUILDING' && (
+        <Paper sx={{ p: 2.5, mb: 3, backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 3 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+            <CircularProgress size={20} sx={{ color: '#FF6B00' }} />
+            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#92400E' }}>
+              Desplegando &apos;{currentApp.name}&apos;: clonando repositorio y levantando Contenedor Virtual...
+            </Typography>
+          </Box>
+          <LinearProgress sx={{ borderRadius: 2, height: 6 }} />
+        </Paper>
       )}
 
       {/* App Selector Tabs */}
@@ -515,24 +529,54 @@ export default function CloudAppsPage() {
                   {repoAnalysis.recommendedOptions.map((opt: any) => {
                     const isSelected = selectedOptionTier === opt.tier;
                     return (
-                    <Box
-                      key={opt.tier}
-                      onClick={() => setSelectedOptionTier(opt.tier)}
-                      sx={{
-                        p: 1,
-                        borderRadius: 1.5,
-                        cursor: 'pointer',
-                        backgroundColor: isSelected ? '#FFF4E5' : 'rgba(255,255,255,0.75)',
-                        border: isSelected ? '2px solid #FF6B00' : '1px solid #E5E7EB',
-                      }}
-                    >
-                      <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#2D1B17' }}>
-                        {isSelected ? '✓ ' : ''}{opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: '#667085' }}>
-                        {opt.description}
-                      </Typography>
-                    </Box>
+                      <Box
+                        key={opt.tier}
+                        onClick={() => setSelectedOptionTier(opt.tier)}
+                        sx={{
+                          p: 1,
+                          borderRadius: 1.5,
+                          cursor: 'pointer',
+                          backgroundColor: isSelected ? '#FFF4E5' : 'rgba(255,255,255,0.75)',
+                          border: isSelected ? '2px solid #FF6B00' : '1px solid #E5E7EB',
+                        }}
+                      >
+                        <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#2D1B17' }}>
+                          {isSelected ? '✓ ' : ''}{opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#667085' }}>
+                          {opt.description}
+                        </Typography>
+                      </Box>
+                    );
+                  })}
+                </Box>
+              )}
+              {Array.isArray(repoAnalysis.recommendedOptions) && repoAnalysis.recommendedOptions.length > 0 && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mt: 1 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                    Opciones de configuración disponibles:
+                  </Typography>
+                  {repoAnalysis.recommendedOptions.map((opt: any) => {
+                    const isSelected = selectedOptionTier === opt.tier;
+                    return (
+                      <Box
+                        key={opt.tier}
+                        onClick={() => setSelectedOptionTier(opt.tier)}
+                        sx={{
+                          p: 1,
+                          borderRadius: 1.5,
+                          cursor: 'pointer',
+                          backgroundColor: isSelected ? '#FFF4E5' : 'rgba(255,255,255,0.75)',
+                          border: isSelected ? '2px solid #FF6B00' : '1px solid #E5E7EB',
+                        }}
+                      >
+                        <Typography variant="caption" sx={{ fontWeight: 800, display: 'block', color: '#2D1B17' }}>
+                          {isSelected ? '✓ ' : ''}{opt.label}: {opt.containers} Cont. &bull; {opt.cpuMilli}m vCPU &bull; {opt.memoryMb} MB RAM &bull; {Math.round(opt.diskMb / 1024)} GB Disco
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: '#667085' }}>
+                          {opt.description}
+                        </Typography>
+                      </Box>
                     );
                   })}
                 </Box>

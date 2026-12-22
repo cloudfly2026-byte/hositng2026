@@ -689,7 +689,7 @@ export class ApiClient {
     });
   }
 
-  // Virtual Containers: Git Repository Analyzer
+  // Virtual Containers: Git Repository Analyzer & Real Deployment
   async analyzeGitRepo(
     payload: { repoUrl: string; branch?: string },
     organizationId: string
@@ -698,6 +698,27 @@ export class ApiClient {
       method: 'POST',
       headers: { 'x-tenant-id': organizationId },
       body: JSON.stringify(payload),
+    });
+  }
+
+  async createCloudApp(payload: any, organizationId: string): Promise<any> {
+    return this.request<any>('/apps', {
+      method: 'POST',
+      headers: { 'x-tenant-id': organizationId },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deployCloudApp(appId: string, organizationId: string): Promise<any> {
+    return this.request<any>(`/apps/${encodeURIComponent(appId)}/deploy`, {
+      method: 'POST',
+      headers: { 'x-tenant-id': organizationId },
+    });
+  }
+
+  async getCloudAppLogs(appId: string, organizationId: string): Promise<{ lines: string[] }> {
+    return this.request<{ lines: string[] }>(`/apps/${encodeURIComponent(appId)}/logs`, {
+      headers: { 'x-tenant-id': organizationId },
     });
   }
 

@@ -23,6 +23,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=4000
 
+RUN apk add --no-cache git docker-cli docker-cli-compose
+
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/packages/ ./packages/
 COPY --from=builder /app/apps/api/dist/ ./apps/api/dist/

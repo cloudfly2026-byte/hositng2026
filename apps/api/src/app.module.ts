@@ -48,6 +48,7 @@ import {
   DokployAdapter,
   DokployApiClient,
   HestiaHttpsTransport,
+  VirtualContainerDeploymentAdapter,
 } from '@cloudfly/deployment-adapters';
 import { PrismaUnitOfWork, PrismaDatabaseUnitOfWork } from '@cloudfly/persistence';
 
@@ -265,36 +266,10 @@ export const globalOrdersStore = new Map<string, Order>();
     {
       provide: CloudAppsService,
       useFactory: () => {
-        const client: DokployApiClient = {
-          createApplication: async (input: any) => ({
-            applicationId: `dok-${Date.now()}`,
-            name: input.name,
-            appName: input.appName,
-            status: 'running',
-          }),
-          deployApplication: async () => ({ success: true }),
-          getApplication: async (appId: string) => ({
-            applicationId: appId,
-            name: 'Cloud App',
-            appName: 'app-01',
-            status: 'running',
-          }),
-          stopApplication: async () => ({ success: true }),
-          restartApplication: async () => ({ success: true }),
-          getApplicationLogs: async () => [
-            '[build] Application compiled successfully.',
-            '[runtime] Listening on port 3000.',
-            '[traefik] Route active with TLS certificate.',
-          ],
-        };
-        const dokploy = new DokployAdapter(
-          {
-            endpoint: process.env.DOKPLOY_ENDPOINT || 'http://169.58.220.244:3000',
-            apiKey: process.env.DOKPLOY_API_KEY || 'dok_dummy_key',
-          },
-          client
-        );
-        return new CloudAppsService(dokploy);
+        const adapter = new VirtualContainerDeploymentAdapter({
+          tenantsRootDir: process.env.TENANTS_ROOT_DIR || '/opt/velupi/tenants',
+        });
+        return new CloudAppsService(adapter);
       },
     },
     {
