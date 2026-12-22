@@ -39,6 +39,8 @@ export interface DeploymentRecommendation {
   suggestedEnvKeys: string[];
   recommendedCpuMilli: number;
   recommendedMemoryMb: number;
+  recommendedDiskMb: number;
+  recommendedContainers: number;
   recommendationSummary: string;
   planCompatibility: {
     compatible: boolean;
@@ -174,6 +176,8 @@ Responde EXCLUSIVAMENTE un JSON válido con:
   "requiredServices": ["string"],
   "recommendedCpuMilli": number,
   "recommendedMemoryMb": number,
+  "recommendedDiskMb": number,
+  "recommendedContainers": number,
   "recommendationSummary": "string breve en español"
 }`;
 
@@ -201,6 +205,8 @@ Responde EXCLUSIVAMENTE un JSON válido con:
     const parsed = JSON.parse(content);
     const recMem = Number(parsed.recommendedMemoryMb) || baseRec.recommendedMemoryMb;
     const recCpu = Number(parsed.recommendedCpuMilli) || baseRec.recommendedCpuMilli;
+    const recDisk = Number(parsed.recommendedDiskMb) || baseRec.recommendedDiskMb;
+    const recContainers = Number(parsed.recommendedContainers) || baseRec.recommendedContainers;
     const compatible =
       recMem <= quotaContext.availableMemoryMb && recCpu <= quotaContext.availableCpuMilli;
 
@@ -214,6 +220,8 @@ Responde EXCLUSIVAMENTE un JSON válido con:
         : baseRec.requiredServices,
       recommendedCpuMilli: recCpu,
       recommendedMemoryMb: recMem,
+      recommendedDiskMb: recDisk,
+      recommendedContainers: recContainers,
       recommendationSummary: parsed.recommendationSummary || baseRec.recommendationSummary,
       planCompatibility: compatible
         ? { compatible: true }
@@ -333,10 +341,14 @@ Responde EXCLUSIVAMENTE un JSON válido con:
     // 5. Multi-service compose detection
     let buildStrategy: 'CONTAINER_IMAGE_SPEC' | 'MANAGED_RUNTIME' | 'MULTI_SERVICE' =
       manifests.hasDockerfile ? 'CONTAINER_IMAGE_SPEC' : 'MANAGED_RUNTIME';
+    let recommendedContainers = 1;
+    let recommendedDiskMb = 2048;
     if (manifests.hasComposeFile) {
       buildStrategy = 'MULTI_SERVICE';
       recommendedMemoryMb = Math.max(recommendedMemoryMb, 2048);
       recommendedCpuMilli = Math.max(recommendedCpuMilli, 2000);
+      recommendedDiskMb = 10240;
+      recommendedContainers = Math.max(2, (manifests.discoveredPaths || []).filter((p) => /Dockerfile$/i.test(p)).length || 2);
     }
 
     // 6. Plan compatibility check
@@ -364,6 +376,8 @@ Responde EXCLUSIVAMENTE un JSON válido con:
       suggestedEnvKeys,
       recommendedCpuMilli,
       recommendedMemoryMb,
+      recommendedDiskMb,
+      recommendedContainers,
       recommendationSummary,
       planCompatibility: compatible
         ? { compatible: true }

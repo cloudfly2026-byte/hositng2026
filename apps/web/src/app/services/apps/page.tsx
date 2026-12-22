@@ -483,12 +483,23 @@ export default function CloudAppsPage() {
           </Button>
           {repoAnalysis && (
             <Alert severity={repoAnalysis.planCompatibility?.compatible === false ? 'warning' : 'success'} sx={{ borderRadius: 2 }}>
-              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75 }}>
                 {repoAnalysis.recommendationSummary}
               </Typography>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+                {repoAnalysis.recommendedContainers && (
+                  <Chip size="small" label={`${repoAnalysis.recommendedContainers} Contenedor(es)`} sx={{ fontWeight: 700 }} />
+                )}
+                {repoAnalysis.recommendedMemoryMb && (
+                  <Chip size="small" label={`${repoAnalysis.recommendedMemoryMb} MB RAM`} sx={{ fontWeight: 700 }} />
+                )}
+                {repoAnalysis.recommendedDiskMb && (
+                  <Chip size="small" label={`${Math.round(repoAnalysis.recommendedDiskMb / 1024)} GB Disco`} sx={{ fontWeight: 700 }} />
+                )}
+              </Box>
               {Array.isArray(repoAnalysis.requiredServices) && repoAnalysis.requiredServices.length > 0 && (
                 <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
-                  Servicios detectados: {repoAnalysis.requiredServices.join(', ')}
+                  Servicios requeridos: {repoAnalysis.requiredServices.join(', ')}
                 </Typography>
               )}
               {repoAnalysis.planCompatibility?.compatible === false && (
